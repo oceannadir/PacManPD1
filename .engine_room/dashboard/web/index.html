@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pacman pd1.</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="desk">
+  <header class="topbar">
+    <span class="clock" id="clock">00:00:00</span>
+    <span class="brand">pacman pd1.</span>
+    <span class="sp"></span>
+    <span class="savestate" id="savestate">connecting</span>
+    <button class="btn" id="vsBtn" title="Opens PacManPD1.sln in Visual Studio">Open in Visual Studio</button>
+    <button class="btn" id="exportBtn" title="A clean zip of your game, named the way LEHO wants it">Export for LEHO</button>
+    <button class="btn fill" id="playBtn">Play the game</button>
+    <button class="btn" id="quitBtn" title="Stops the dashboard. Start it again with START.exe.">Turn off</button>
+  </header>
+  <nav class="icons" id="icons" aria-label="Sections"></nav>
+  <main class="stage" id="stage">
+    <section class="win" id="w-home"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">C:\pacman_pd1\readme_first.txt</span></div><div class="body" id="home"></div></section>
+    <section class="win" id="w-build"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">build.exe</span></div><div class="body"><div class="main" id="build"></div></div></section>
+    <section class="win" id="w-code"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path" id="codePath">PacManPD1\</span></div><div class="body"><div class="code3"><aside class="side" id="fileList"></aside><div class="code" style="display:block;height:100%;overflow:hidden"><div class="src" id="src" style="height:100%"></div></div><aside class="explain" id="explain"></aside></div></div></section>
+    <section class="win" id="w-exam"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">pd1_exam_quiz.exe</span></div><div class="body"><div class="main" id="exam"></div></div></section>
+    <section class="win" id="w-learn"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">learn_csharp.exe</span></div><div class="body" id="learn"></div></section>
+    <section class="win" id="w-play"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">play.exe</span></div><div class="body"><div class="main" id="play"></div></div></section>
+    <section class="win" id="w-arch"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">architecture.exe</span></div><div class="body"><div class="main" id="arch"></div></div></section>
+    <section class="win" id="w-history"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">.engine_room\dashboard\history</span></div><div class="body" id="history"></div></section>
+    <section class="win" id="w-checklist"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">leho_requirements.txt</span></div><div class="body"><div class="main" id="checklist"></div></div></section>
+  </main>
+</div>
+
+<div class="modalbg" id="exportModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="exTitle">
+    <div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="path">export_for_leho.exe</span></div>
+    <div class="in" id="exportBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="data/explanations.js"></script>
+<script src="data/cs_lines.js"></script>
+<script src="gen.js"></script>
+<script src="data/basics.js"></script>
+<script src="data/tutorials.js"></script>
+<script src="data/exercises.js"></script>
+<script src="editor.js"></script>
+<script src="scratch.js"></script>
+<script src="classes.js"></script>
+<script src="history.js"></script>
+<script src="mirror.js"></script>
+<script src="figures.js"></script>
+<script src="data/visuals.js"></script>
+<script src="learn.js"></script>
+<script src="data/exam.js"></script>
+<script src="exam.js"></script>
+<script src="extra.js"></script>
+<script src="data/architecture.js"></script>
+<script src="archmodel.js"></script>
+<script src="arch.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

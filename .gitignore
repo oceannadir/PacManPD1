@@ -1,0 +1,13 @@
+# build output
+bin/
+obj/
+*.user
+.vs/
+
+# local dashboard state (made on your PC by START.exe)
+.engine_room/trash/
+.engine_room/dashboard/history/
+.engine_room/dashboard/runner/
+.engine_room/dashboard/port.txt
+.engine_room/dashboard/server_log.txt
+.engine_room/dashboard/student.json

@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "title": "PAC-MAN",
+  "startLines": [
+    "Arrow keys : move",
+    "ENTER : start",
+    "ESC : quit"
+  ],
+  "textures": [
+    {
+      "name": "SpriteSheet",
+      "file": "maze_chase_spritesheet",
+      "rows": 8,
+      "columns": 8
+    }
+  ],
+  "sounds": [
+    {
+      "name": "Start",
+      "file": "start"
+    },
+    {
+      "name": "Eat",
+      "file": "eat"
+    },
+    {
+      "name": "Death",
+      "file": "death"
+    },
+    {
+      "name": "Win",
+      "file": "win"
+    }
+  ],
+  "startSound": "Start",
+  "map": {
+    "legend": {
+      "#": {
+        "ground": "wall"
+      },
+      "_": {
+        "ground": "wall"
+      },
+      " ": {
+        "ground": "path"
+      },
+      "-": {
+        "ground": "door"
+      },
+      "H": {
+        "ground": "house"
+      },
+      ".": {
+        "ground": "path",
+        "spawn": "Pellet"
+      },
+      "P": {
+        "ground": "path",
+        "spawn": "Player"
+      },
+      "C": {
+        "ground": "house",
+        "spawn": "ChaserGhost"
+      },
+      "A": {
+        "ground": "house",
+        "spawn": "AmbushGhost"
+      },
+      "R": {
+        "ground": "house",
+        "spawn": "RandomGhost"
+      }
+    },
+    "rows": [
+      "############################",
+      "#............##............#",
+      "#.####.#####.##.#####.####.#",
+      "#.####.#####.##.#####.####.#",
+      "#.####.#####.##.#####.####.#",
+      "#..........................#",
+      "#.####.##.########.##.####.#",
+      "#.####.##.########.##.####.#",
+      "#......##....##....##......#",
+      "######.##### ## #####.######",
+      "_____#.##### ## #####.#_____",
+      "_____#.##          ##.#_____",
+      "_____#.## ###--### ##.#_____",
+      "######.## #HHHHHH# ##.######",
+      "######.   #HCHAHR#   .######",
+      "######.## #HHHHHH# ##.######",
+      "_____#.## ######## ##.#_____",
+      "_____#.##          ##.#_____",
+      "_____#.## ######## ##.#_____",
+      "######.## ######## ##.######",
+      "#............##............#",
+      "#.####.#####.##.#####.####.#",
+      "#.####.#####.##.#####.####.#",
+      "#...##.......P .......##...#",
+      "###.##.##.########.##.##.###",
+      "###.##.##.########.##.##.###",
+      "#......##....##....##......#",
+      "#.##########.##.##########.#",
+      "#.##########.##.##########.#",
+      "#..........................#",
+      "############################"
+    ]
+  },
+  "objects": [
+    {
+      "name": "Player",
+      "kind": "player",
+      "texture": "SpriteSheet",
+      "sprite": 0,
+      "speed": 100,
+      "scale": 1.5,
+      "hitbox": "cell",
+      "cls": {
+        "members": [],
+        "ctor": {
+          "id": "bme2vcjr6",
+          "script": []
+        },
+        "update": {
+          "id": "bme2vd3dq",
+          "script": []
+        }
+      }
+    },
+    {
+      "name": "Pellet",
+      "kind": "pickup",
+      "texture": "SpriteSheet",
+      "sprite": 56,
+      "frames": 1,
+      "scale": 1,
+      "hitbox": "center"
+    },
+    {
+      "name": "ChaserGhost",
+      "kind": "enemy",
+      "texture": "SpriteSheet",
+      "sprite": 16,
+      "speed": 90,
+      "scale": 1,
+      "behaviour": "chase",
+      "releaseDelay": 0,
+      "aheadCells": 4,
+      "cls": {
+        "members": [],
+        "ctor": {
+          "id": "bmfqoeikf",
+          "script": []
+        },
+        "update": {
+          "id": "bmfqof8lf",
+          "script": []
+        }
+      },
+      "brain": {
+        "id": "bml6jgney",
+        "script": [
+          {
+            "k": "return",
+            "value": {
+              "k": "dirTowards",
+              "cell": {
+                "k": "cellOf",
+                "target": "player",
+                "id": "bml6kkgvn"
+              },
+              "id": "bml6kjan2"
+            },
+            "id": "bml6khr49"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AmbushGhost",
+      "kind": "enemy",
+      "texture": "SpriteSheet",
+      "sprite": 40,
+      "speed": 90,
+      "scale": 1,
+      "behaviour": "ambush",
+      "releaseDelay": 3,
+      "aheadCells": 4,
+      "cls": {
+        "members": [],
+        "ctor": {
+          "id": "bn8vg2elsf",
+          "script": []
+        },
+        "update": {
+          "id": "bn8vg2fzcq",
+          "script": []
+        }
+      }
+    },
+    {
+      "name": "RandomGhost",
+      "kind": "enemy",
+      "texture": "SpriteSheet",
+      "sprite": 24,
+      "speed": 90,
+      "scale": 1,
+      "behaviour": "random",
+      "releaseDelay": 6,
+      "aheadCells": 4,
+      "cls": {
+        "members": [],
+        "ctor": {
+          "id": "bnca82gtma",
+          "script": []
+        },
+        "update": {
+          "id": "bnca82hkbv",
+          "script": []
+        }
+      }
+    }
+  ],
+  "enemyBase": {
+    "name": "Ghost",
+    "scaredSprite": 48,
+    "cls": {
+      "members": [],
+      "ctor": {
+        "id": "bnen62inif",
+        "script": []
+      },
+      "update": {
+        "id": "bnen62jgpm",
+        "script": []
+      }
+    }
+  },
+  "variables": [],
+  "events": [
+    {
+      "id": "e1",
+      "name": "Eat a pellet",
+      "trigger": {
+        "type": "touch",
+        "a": "Player",
+        "b": "Pellet"
+      },
+      "script": [
+        {
+          "k": "change",
+          "var": "score",
+          "value": {
+            "k": "num",
+            "v": 10,
+            "name": "PELLETPOINTS",
+            "id": "b575b1o9e"
+          },
+          "id": "b575b0owu"
+        },
+        {
+          "k": "sound",
+          "sound": "Eat",
+          "id": "b575b234y"
+        },
+        {
+          "k": "remove",
+          "target": "other",
+          "id": "b575b3fcs"
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "name": "All pellets eaten",
+      "trigger": {
+        "type": "allGone",
+        "object": "Pellet"
+      },
+      "script": [
+        {
+          "k": "sound",
+          "sound": "Win",
+          "id": "b575b4vv0"
+        },
+        {
+          "k": "gameOver",
+          "won": true,
+          "id": "b575b5qcc"
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "name": "A ghost catches you",
+      "trigger": {
+        "type": "touch",
+        "a": "Player",
+        "b": "*enemy"
+      },
+      "script": [
+        {
+          "k": "sound",
+          "sound": "Death",
+          "id": "b575b6tf9"
+        },
+        {
+          "k": "gameOver",
+          "won": false,
+          "id": "b575b785w"
+        }
+      ]
+    },
+    {
+      "id": "emxo0s1bj",
+      "name": "New event",
+      "trigger": {
+        "type": "when",
+        "cond": {
+          "k": "keyPressed",
+          "key": "Space",
+          "id": "bsxk982nu2"
+        }
+      },
+      "script": [
+        {
+          "k": "hudMessage",
+          "text": {
+            "k": "str",
+            "v": "Bonus!",
+            "id": "bu63nb32nk"
+          },
+          "seconds": {
+            "k": "num",
+            "v": 2,
+            "id": "bu63nb413g"
+          },
+          "id": "bu63nb2ars"
+        }
+      ]
+    }
+  ],
+  "hud": [
+    {
+      "label": "SCORE",
+      "value": "score"
+    },
+    {
+      "label": "HIGHSCORE",
+      "value": "highscore"
+    },
+    {
+      "label": "TIME",
+      "value": "time"
+    }
+  ],
+  "settings": {
+    "hudColumns": 6,
+    "highscoreFile": "highscores.txt",
+    "maxHighscores": 10,
+    "maxNameLength": 8,
+    "defaultPlayerName": "PLAYER",
+    "debugKey": "G"
+  },
+  "hudMessage": {
+    "x": 21,
+    "y": 24.5
+  }
+}
