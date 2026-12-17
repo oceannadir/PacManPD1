@@ -14,16 +14,16 @@ function sel(cls, val, options, attrs = "") {
 }
 
 const CATS = {
-  events:  { name: "Events", color: "#ffbf00" },
-  control: { name: "Control", color: "#ffab19" },
-  game:    { name: "Game", color: "#4c97ff" },
-  sound:   { name: "Sound", color: "#cf63cf" },
-  vars:    { name: "Variables", color: "#ff8c1a" },
-  ops:     { name: "Operators", color: "#59c059" },
-  sense:   { name: "Sensing", color: "#5cb1d6" },
-  classes: { name: "Methods", color: "#e64980" },
-  move:    { name: "Moving", color: "#12b886" },
-  cs:      { name: "C#", color: "#555" }
+  events:  { name: "Events", color: "var(--ink)" },
+  control: { name: "Control", color: "var(--ink)" },
+  game:    { name: "Game", color: "var(--ink2)" },
+  sound:   { name: "Sound", color: "var(--ghost)" },
+  vars:    { name: "Variables", color: "var(--ink2)" },
+  ops:     { name: "Operators", color: "var(--ghost)" },
+  sense:   { name: "Sensing", color: "var(--ghost)" },
+  classes: { name: "Methods", color: "var(--ink)" },
+  move:    { name: "Moving", color: "var(--ink2)" },
+  cs:      { name: "C#", color: "var(--ghost)" }
 };
 const CONDS = ["cmp", "and", "or", "not", "keyDown", "keyPressed", "touching", "scared", "noneLeft", "chance", "csBool", "true", "boolv", "callb", "isType", "walkable", "canGo"];
 const VALS = ["var", "math", "random", "count", "prop", "distance", "csNum", "num", "fn", "cast", "tern", "str", "join", "callv", "dt", "cellOf", "cellAhead", "cellXY", "cellPlus", "dirConst", "dirTowards", "dirAway", "dirRandom", "dirOf", "optCount"];
@@ -36,7 +36,7 @@ const TYPE_OPTS = [["int", "int (whole)"], ["float", "float (comma)"], ["bool", 
 // what every block becomes in C# (the tooltip and the menus)
 const CS_HINT = {
   change: "_score += 10;", set: "_lives = 3;", sound: "GameSettings.EatSound.Play();", remove: "pellet.IsActive = false;",
-  gameOver: "EndGame(false); return;", size: "ghost.Size *= 1.5f;", speed: "_player.MovementSpeed *= 1.2f;", scare: "ghost.Scare(6f);",
+  gameOver: "EndGame(false); return;", nextLevel: "NextLevel(); return;", size: "ghost.Size *= 1.5f;", speed: "_player.MovementSpeed *= 1.2f;", scare: "ghost.Scare(6f);",
   reset: "ghost.ResetToStart();", resetAll: "ResetPositions();", spawn: "_spawnQueue.Add(new Pellet(cell));", broadcast: "Boost();  // or StartScript(BoostScript());",
   wait: "yield return 2f;", waitUntil: "while (!(…)) yield return 0;", if: "if (…) { … }", ifElse: "if (…) { … } else { … }", repeat: "for (int i = 0; i < 10; i++) { … }",
   repeatUntil: "while (!(…)) { … yield return 0; }", forever: "while (true) { … yield return 0; }", forEach: "foreach (Ghost eachGhost in _ghosts) { … }",
@@ -58,7 +58,7 @@ const LABEL = {
   local: ["make a variable here", "int count = 0;  (lives in this block)"], boolv: ["a true/false value", "a bool field or variable"],
   sound: ["play a sound", ""], remove: ["remove it", "a pellet, a ghost…"], size: ["change size", "× a factor"], speed: ["change speed", "× or set"],
   scare: ["scare", "ghosts run away"], reset: ["back to its start", ""], resetAll: ["everyone back to the start", "like losing a life"],
-  spawn: ["make a new object", "a pellet, a ghost…"], gameOver: ["end the game", "win or lose"], broadcast: ["send a message", "starts other events"],
+  spawn: ["make a new object", "a pellet, a ghost…"], gameOver: ["end the game", "win or lose"], nextLevel: ["next level", "you win after the last one"], broadcast: ["send a message", "starts other events"],
   hudMessage: ["show a message on the HUD", "for … seconds"], goScreen: ["go to another screen", "start screen…"],
   wait: ["wait … seconds", "only in a script that may wait"], repeat: ["repeat … times", "a counted loop"], forever: ["forever", "while (true)"],
   if: ["if … then", ""], ifElse: ["if … then … else", ""], waitUntil: ["wait until …", ""], repeatUntil: ["repeat until …", ""],
@@ -81,7 +81,7 @@ const LABEL = {
 const PALETTE = {
   events:  ["broadcast"],
   control: ["if", "ifElse", "repeat", "for", "while", "doWhile", "forever", "repeatUntil", "forEach", "switch", "break", "continue", "wait", "waitUntil", "return", "stop"],
-  game:    ["remove", "size", "speed", "scare", "reset", "resetAll", "spawn", "hudMessage", "goScreen", "gameOver"],
+  game:    ["remove", "size", "speed", "scare", "reset", "resetAll", "spawn", "hudMessage", "goScreen", "nextLevel", "gameOver"],
   sound:   ["sound"],
   vars:    ["local", "set", "change", "var", "boolv"],
   ops:     ["math", "fn", "random", "cast", "tern", "str", "join", "cmp", "and", "or", "not", "chance"],
@@ -94,7 +94,7 @@ const CAT_OF = {};
 Object.entries(PALETTE).forEach(([c, ks]) => ks.forEach(k => CAT_OF[k] = c));
 CAT_OF.num = "ops"; CAT_OF.true = "ops";
 // what a block can't do inside a class (it needs PlayScreen)
-const EVENT_ONLY = ["gameOver", "resetAll", "spawn", "broadcast", "wait", "waitUntil", "forever", "repeatUntil", "forEach", "count", "noneLeft", "touching", "distance", "stop", "goScreen"];
+const EVENT_ONLY = ["gameOver", "nextLevel", "resetAll", "spawn", "broadcast", "wait", "waitUntil", "forever", "repeatUntil", "forEach", "count", "noneLeft", "touching", "distance", "stop", "goScreen"];
 const BRAIN_ONLY = ["dirTowards", "dirAway", "dirRandom", "canGo", "optCount"];
 const FRAME_ONLY = ["dt", "moveBy"];
 function allowed(k, cx) {
@@ -128,7 +128,7 @@ function newBlock(kind, cx) {
     change: { k: "change", var: cx.kind === "class" ? (membersOf(cx.cls)[0] ? "m:" + membersOf(cx.cls)[0].m.name : "prop:speed") : "score", target: t, value: N(10) },
     set: { k: "set", var: cx.kind === "class" ? (membersOf(cx.cls)[0] ? "m:" + membersOf(cx.cls)[0].m.name : "prop:speed") : P().variables[0]?.name || "score", target: t, value: N(0) },
     sound: { k: "sound", sound: P().sounds[0]?.name }, remove: { k: "remove", target: cx.kind === "class" ? "self" : touch ? "other" : "all:" + (firstPickup || "*enemy") },
-    gameOver: { k: "gameOver", won: false }, size: { k: "size", target: t, factor: N(1.5) }, speed: { k: "speed", target: cx.kind === "class" ? "self" : "player", op: "mul", value: N(1.5) },
+    gameOver: { k: "gameOver", won: false }, nextLevel: { k: "nextLevel" }, size: { k: "size", target: t, factor: N(1.5) }, speed: { k: "speed", target: cx.kind === "class" ? "self" : "player", op: "mul", value: N(1.5) },
     scare: { k: "scare", target: cx.kind === "class" ? "self" : "all:*enemy", seconds: N(6) }, reset: { k: "reset", target: t }, resetAll: { k: "resetAll" },
     spawn: { k: "spawn", object: firstPickup || P().objects.find(o => o.kind !== "player")?.name, at: "player" }, broadcast: { k: "broadcast", message: msg },
     hudMessage: { k: "hudMessage", text: { k: "str", v: "Bonus!" }, seconds: N(2) }, goScreen: { k: "goScreen", screen: "start" },
@@ -229,7 +229,7 @@ const objChoices = (any, filter) => {
 };
 function varType(n, scope) {
   const v = String(n.var || "");
-  if (v === "score" || v === "highscore") return "int";
+  if (v === "score" || v === "highscore" || v === "levelNumber") return "int";
   if (v === "time" || v.startsWith("prop:")) return "float";
   if (v.startsWith("set:")) return ((S.gen && S.gen.constants) || []).find(k => k.name === v.slice(4))?.type || "int";
   if (v.startsWith("m:")) { const t = targetType(n.target, scope); const f = t && membersOf(t).find(x => x.m.name === v.slice(2)); return (f ? f.m : anyMember(v.slice(2)) || {}).type || "int"; }
@@ -252,7 +252,7 @@ function varSelect(n, key, mode, scope, onlyType) {
     h += grp(`This class (${cx.cls})`, membersOf(cx.cls).map(({ m, owner }) => o("m:" + m.name, `${m.name} (${m.type || "int"}${owner !== cx.cls ? ", from " + owner : ""}${m.access !== "public" ? ", " + m.access : ""})`, m.type || "int")).join(""));
     if (mode === "write") h += grp("Its own body", o("prop:speed", "its speed", "float") + o("prop:size", "its size (cells)", "float"));
   } else {
-    h += grp("The game", o("score", "score", "int") + o("time", "seconds played", "float") + (mode === "read" ? o("highscore", "high score (read only)", "int") : ""));
+    h += grp("The game", o("score", "score", "int") + o("time", "seconds played", "float") + (mode === "read" ? o("highscore", "high score (read only)", "int") + o("levelNumber", "level number (read only)", "int") : ""));
     h += grp("Your variables", P().variables.map(v => o(v.name, `${v.name} (${v.type || "int"})`, v.type || "int")).join("") || (onlyType ? "" : `<option disabled>(none yet: build → variables)</option>`));
     if (mode === "write") h += grp("Of an object", o("prop:speed", "the speed of…", "float") + o("prop:size", "the size (cells) of…", "float"));
     h += classNames().map(c => grp(`Fields / properties of a ${c}`, clsMembers(c).filter(m => m.kind !== "method").map(m => o("m:" + m.name, `${m.name} of… (${m.type || "int"}${m.access !== "public" ? ", " + m.access : ""})`, m.type || "int")).join(""))).join("");
@@ -319,6 +319,7 @@ function partsOf(n, scope) {
     case "sound": return `play sound ${fld(n, "sound", P().sounds.map(s => [s.name, s.name]))}`;
     case "remove": return `remove ${T("target", { all: true })}`;
     case "gameOver": return `end the game: ${fld(n, "won", [["false", "game over"], ["true", "you win"]])}`;
+    case "nextLevel": return `go to the next level <span class="muted">(you win after the last one)</span>`;
     case "size": return `size of ${T("target", { all: true })} × ${V("factor")}`;
     case "speed": return `${fld(n, "op", [["mul", "multiply speed of"], ["set", "set speed of"]])} ${T("target", { all: true, allFilter: o => o.kind === "enemy" })} ${n.op === "set" ? "to" : "by"} ${V("value")}`;
     case "scare": return `scare ${T("target", enemyOnly)} for ${V("seconds")} s`;
@@ -411,7 +412,7 @@ function blockHtml(n, scope) {
     const foot = n.k === "if" ? "end if" : n.k === "forever" ? "↻ back to the top, forever" : n.k === "doWhile" ? `↻ while ${slotB(n, "cond", scope)}` : "↻ end of the loop";
     return h + `<div class="sc-f">${foot}</div></div>`;
   }
-  return `<div class="sc-b stmt${bad} ${["gameOver", "stop", "return", "break", "continue", "goScreen"].includes(n.k) ? "cap" : ""}" ${common}>${partsOf(n, scope)}${tools}</div>`;
+  return `<div class="sc-b stmt${bad} ${["gameOver", "nextLevel", "stop", "return", "break", "continue", "goScreen"].includes(n.k) ? "cap" : ""}" ${common}>${partsOf(n, scope)}${tools}</div>`;
 }
 function hatHtml(e) {
   const t = e.trigger;
@@ -493,7 +494,7 @@ function wireBox(root, cx) {
     CX = cx;
     scMenu(b, Object.values(PALETTE).flat().concat(["ifElse"]).filter((k, i, a) => a.indexOf(k) === i && shapeOf(k === "ifElse" ? "if" : k) === "stmt" && allowed(k, cx)), k => {
       const list = scList(o, b.dataset.addto); if (!list) return;
-      let at = list.length; while (at > 0 && ["gameOver", "stop", "return", "break", "continue", "goScreen"].includes(list[at - 1].k)) at--;
+      let at = list.length; while (at > 0 && ["gameOver", "nextLevel", "stop", "return", "break", "continue", "goScreen"].includes(list[at - 1].k)) at--;
       list.splice(at, 0, newBlock(k, cx)); redraw();
     });
   });
@@ -562,7 +563,7 @@ function wireBox(root, cx) {
     const ref = stack && box.contains(stack) ? stack.dataset.list : "root|script";
     const list = scList(o, ref) || o.script;
     // at the end of that list, but before end-the-game / return (nothing runs after those)
-    let at = list.length; while (at > 0 && ["gameOver", "stop", "return", "break", "continue", "goScreen"].includes(list[at - 1].k)) at--;
+    let at = list.length; while (at > 0 && ["gameOver", "nextLevel", "stop", "return", "break", "continue", "goScreen"].includes(list[at - 1].k)) at--;
     return { ref: scList(o, ref) ? ref : "root|script", index: at };
   };
   const ws = $(".sc-ws", box);

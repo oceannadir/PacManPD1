@@ -51,6 +51,7 @@ const SECTIONS = [
 ];
 
 function applyPalette(win) {
+  return; // monochrome: the old random palette is off
   const picks = [];
   shuffle(BANK).forEach(col => { if (picks.length < ROLES.length) picks.push(col); });
   shuffle(ROLES).forEach((r, i) => document.documentElement.style.setProperty(r, picks[i]));
@@ -61,9 +62,21 @@ function applyPalette(win) {
   }
 }
 
+/* light / dark */
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  const b = $("#themeBtn"); if (b) b.textContent = t === "dark" ? "light" : "dark";
+}
+function initTheme() {
+  const saved = store.get("theme", null);
+  applyTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const b = $("#themeBtn");
+  if (b) b.onclick = () => { const t = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"; store.set("theme", t); applyTheme(t); };
+}
+
 function renderIcons() {
   $("#icons").innerHTML = SECTIONS.map((s, i) =>
-    `<button class="icon" data-open="${s.id}" style="--c:${LOUD[i % LOUD.length]}"><span class="folder"></span>${esc(s.name)}</button>`).join("");
+    `<button class="icon" data-open="${s.id}">${esc(s.name)}</button>`).join("");
   $$("#icons .icon").forEach(b => b.onclick = () => openWin(b.dataset.open));
 }
 
@@ -337,7 +350,7 @@ function openExport() {
 
 /* ---------------- boot ---------------- */
 async function boot() {
-  renderIcons();
+  renderIcons(); initTheme();
   tick(); setInterval(tick, 1000);
   $("#playBtn").onclick = play;
   $("#vsBtn").onclick = () => api("vs", {}).then(r => toast(r.ok ? "Opening Visual Studio." : esc(r.error))).catch(() => toast("The dashboard is turned off."));

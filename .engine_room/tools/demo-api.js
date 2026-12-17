@@ -64,8 +64,9 @@
   }, true);
   const css = document.createElement("style");
   css.textContent = "#vsBtn,#exportBtn,#quitBtn{display:none!important}" +
-    ".demobar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;background:#111;color:#fff;font:13px/1.4 system-ui,sans-serif;padding:8px 14px;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.25)}" +
-    ".demobar a{color:#ffd54a;margin-left:8px}";
+    ".demobar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:var(--ink);color:var(--bg);font:13px/1.4 var(--sans);padding:8px 16px;border-radius:6px;white-space:nowrap}" +
+    ".demobar a{color:inherit;margin-left:14px;text-decoration:underline;text-decoration-color:var(--ink2);text-underline-offset:3px}" +
+    ".demobar a:last-child::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sig);margin-right:7px;vertical-align:1px}";
   document.head.appendChild(css);
   document.addEventListener("DOMContentLoaded", () => {
     const bar = document.createElement("div");

@@ -81,11 +81,12 @@
         { k: "remove", id: "b4", target: "other" }] },
       { id: "e2", name: "All pellets eaten", trigger: { type: "allGone", object: "Pellet" }, script: [
         { k: "sound", id: "b5", sound: "Win" },
-        { k: "gameOver", id: "b6", won: true }] },
+        { k: "nextLevel", id: "b6" }] },
       { id: "e3", name: "A ghost catches you", trigger: { type: "touch", a: "Player", b: "*enemy" }, script: [
         { k: "sound", id: "b7", sound: "Death" },
         { k: "gameOver", id: "b8", won: false }] }
     ],
+    levels: [{ name: "Level 1", playerSpeed: 100, ghostSpeed: 100 }],
     hud: [
       { label: "SCORE", value: "score" },
       { label: "HIGHSCORE", value: "highscore" },
@@ -140,6 +141,16 @@
   const pickups = p => p.objects.filter(o => o.kind === "pickup");
   const player = p => p.objects.find(o => o.kind === "player");
   const spawnChars = (p, name) => Object.keys(p.map.legend).filter(ch => p.map.legend[ch].spawn === name);
+  // every level of the game: level 1 is p.map.rows, the others keep their own rows (same size, same legend)
+  function levelsOf(p) {
+    const list = p.levels && p.levels.length ? p.levels : [{}];
+    return list.map((l, i) => ({
+      name: String(l.name || "Level " + (i + 1)),
+      rows: i === 0 || !l.rows ? p.map.rows : l.rows,
+      playerSpeed: Number(l.playerSpeed) > 0 ? Number(l.playerSpeed) : 100,
+      ghostSpeed: Number(l.ghostSpeed) > 0 ? Number(l.ghostSpeed) : 100
+    }));
+  }
   const textureProp = t => t + "Texture";
   const rowsConst = t => t === "SpriteSheet" ? "SHEETROWS" : up(t) + "ROWS";
   const colsConst = t => t === "SpriteSheet" ? "SHEETCOLUMNS" : up(t) + "COLUMNS";
@@ -176,6 +187,13 @@
     hudLayout(p).forEach(h => { add("HUD" + h.key + "X", "float", flt(h.x), "hud"); add("HUD" + h.key + "Y", "float", flt(h.y), "hud"); });
     const hm = p.hudMessage || {};
     add("HUDMESSAGEX", "float", flt(hm.x ?? p.map.rows[0].length / 2), "hud"); add("HUDMESSAGEY", "float", flt(hm.y ?? 17), "hud");
+    const levels = levelsOf(p);
+    levels.forEach((l, i) => {
+      add("LEVEL" + (i + 1) + "NAME", "string", csString(l.name.toUpperCase()), "levels");
+      if (l.playerSpeed !== 100) add("LEVEL" + (i + 1) + "PLAYERSPEEDFACTOR", "float", flt(l.playerSpeed / 100), "levels");
+      if (l.ghostSpeed !== 100) add("LEVEL" + (i + 1) + "GHOSTSPEEDFACTOR", "float", flt(l.ghostSpeed / 100), "levels");
+    });
+    if (levels.length > 1) add("LEVELMESSAGESECONDS", "float", flt(2), "levels");
     const L = startLayout(p);
     ["logoSize", "logoY", "titleY", "firstLineY", "lineHeight"].forEach(k => add("START" + up(k), "float", flt(L[k]), "start screen"));
     return c;
@@ -255,7 +273,18 @@
     if (e.trigger.cond) eachNode(e.trigger.cond, n => { if (!n.id) n.id = newId(); });
     return e;
   }
-  function upgradeProject(p) { (p.events || []).forEach(upgradeEvent); upgradeClasses(p); return p; }
+  function upgradeProject(p) {
+    (p.events || []).forEach(upgradeEvent); upgradeClasses(p);
+    if (!p.levels || !p.levels.length) {
+      p.levels = [{ name: "Level 1", playerSpeed: 100, ghostSpeed: 100 }];
+      (p.events || []).filter(e => e.trigger && e.trigger.type === "allGone").forEach(e => {
+        const o = (p.objects || []).find(x => x.name === e.trigger.object);
+        if (!o || o.kind !== "pickup") return;
+        e.script.forEach((n, i) => { if (n.k === "gameOver" && n.won) e.script[i] = { k: "nextLevel", id: n.id }; });
+      });
+    }
+    return p;
+  }
 
   // the numbers in the blocks get a constant name (no magic numbers), unless they are 0, 1 or -1
   const INLINE = [0, 1, -1];
@@ -409,6 +438,7 @@
           if (n.var === "score") return { c: "_score", t: "int" };
           if (n.var === "time") return { c: "_elapsedSeconds", t: "float" };
           if (n.var === "highscore") return { c: "HighscoreList.Best", t: "int" };
+          if (n.var === "levelNumber") return { c: "(_levelIndex + 1)", t: "int" };
           if (String(n.var).startsWith("set:")) {
             const k = (p._consts || []).find(c => c.name === n.var.slice(4));
             if (!k) h.problem(`${h.where()}: there is no setting ${n.var.slice(4)}.`);
@@ -513,7 +543,7 @@
     }
     // every list of blocks is its own scope: a variable made in it lives until the end of the list
     function stmts(list, ctx) { const c = Object.assign({}, ctx, { locals: Object.assign({}, ctx.locals) }); const out = []; (list || []).forEach(n => stmt(n, c).forEach(l => out.push(l))); return out; }
-    const EVENT_ONLY = ["gameOver", "resetAll", "spawn", "broadcast", "wait", "waitUntil", "forever", "repeatUntil", "forEach", "goScreen"];
+    const EVENT_ONLY = ["gameOver", "nextLevel", "resetAll", "spawn", "broadcast", "wait", "waitUntil", "forever", "repeatUntil", "forEach", "goScreen"];
     function braced(lines, id) { return [L("{", id), ...indent(lines), L("}", id)]; }
     function stmt(n, ctx) {
       if (!n) return [];
@@ -566,7 +596,7 @@
             return allOr(t => `${t.expr}.Size ${op} new Vector2(${v.c} * GameSettings.CELLSIZE);`);
           }
           if (n.var === "time") { const v = value(n.value, ctx); return one(`_elapsedSeconds ${n.k === "set" ? "=" : "+="} ${v.c};`); }
-          if (n.var === "highscore" || String(n.var).startsWith("set:")) { h.problem(`${h.where()}: ${n.var === "highscore" ? "the high score" : "a setting"} can only be read, not changed.`); return []; }
+          if (n.var === "highscore" || n.var === "levelNumber" || String(n.var).startsWith("set:")) { h.problem(`${h.where()}: ${n.var === "highscore" ? "the high score" : n.var === "levelNumber" ? "the level number (use the “next level” block)" : "a setting"} can only be read, not changed.`); return []; }
           const field = n.var === "score" ? "_score" : h.varField(n.var);
           if (n.var !== "score" && !p.variables.some(v => v.name === n.var)) h.problem(`${h.where()}: there is no variable ${n.var}.`);
           if (n.k === "set") return one(`${field} = ${asInt(value(n.value, ctx))};`);
@@ -582,6 +612,7 @@
           return allOr(t => `${t.expr}.IsActive = false;`);
         }
         case "gameOver": return [L(`EndGame(${n.won ? "true" : "false"});`, id), L(ctx.co ? "yield break;" : "return;", id)];
+        case "nextLevel": h.uses.nextLevel = true; return [L("NextLevel();", id), L(ctx.co ? "yield break;" : "return;", id)];
         case "size": { const f = value(n.factor, ctx); return allOr(t => `${t.expr}.Size *= ${f.c};`); }
         case "speed": {
           const v = value(n.value, ctx);
@@ -704,6 +735,7 @@
       case "sound": return `play ${n.sound}`;
       case "remove": return `remove ${tg(n.target)}`;
       case "gameOver": return n.won ? "you win" : "game over";
+      case "nextLevel": return "next level";
       case "size": return `${tg(n.target)} size × ${v(n.factor)}`;
       case "speed": return `${tg(n.target)} speed ${n.op === "set" ? "=" : "×"} ${v(n.value)}`;
       case "scare": return `scare ${tg(n.target)} ${v(n.seconds)} s`;
@@ -1070,28 +1102,109 @@ ${p.sounds.map(x => `        public static SoundEffect ${x.name}Sound { get; set
   /* ------------------------------------------------------------ GameSettings.Maze.cs */
   function genMazeSettings(p) {
     const f = File_("GameSettings.Maze.cs");
-    const rows = p.map.rows;
-    const width = Math.max(...rows.map(r => r.length));
+    const levels = levelsOf(p);
+    const width = Math.max(...levels.flatMap(l => l.rows.map(r => r.length)));
+    const height = levels[0].rows.length;
+    const mazeArray = (l, i) => `        public static readonly string[] Level${i + 1}Maze =
+        {
+${l.rows.map((r, j) => "            " + csString(r.padEnd(width, "#")) + (j < l.rows.length - 1 ? "," : "")).join(NL)}
+        };`;
     f.add(`namespace PacManPD1
 {
     public static partial class GameSettings
     {
         public const int MAZEWIDTH = ${width};
-        public const int MAZEHEIGHT = ${rows.length};
+        public const int MAZEHEIGHT = ${height};
 
         public static Maze CurrentMaze { get; set; }
 
-        public static readonly string[] MazeText =
+        public static readonly Level[] Levels =
         {
-${rows.map((r, i) => "            " + csString(r.padEnd(width, "#")) + (i < rows.length - 1 ? "," : "")).join(NL)}
+${levels.map((l, i) => `            new Level${i + 1}()` + (i < levels.length - 1 ? "," : "")).join(NL)}
         };
+
+${levels.map(mazeArray).join(NL + NL)}
     }
 }`);
-    f.part("public const int MAZEWIDTH", "The size of the map", "Counted from the text below. The window is calculated from it in `GameSettings.cs`.");
-    f.part("public static readonly string[] MazeText =", "The map, as text",
-      "One string per row, one character per cell. " + Object.keys(p.map.legend).map(ch => "`" + (ch === " " ? "space" : ch) + "` " + legendText(p.map.legend[ch])).join(", ") + ".",
-      ["Draw it in **build → map** instead of typing it."]);
+    f.part("public const int MAZEWIDTH", "The size of the map", "Counted from the maps below; every level has the same size. The window is calculated from it in `GameSettings.cs`.");
+    f.part("public static readonly Level[] Levels =", "The levels, in order",
+      "An array of `Level`: every element is a different class (`Level1`, `Level2`...), but all of them are a Level, so PlayScreen can treat them the same way (polymorphism). PlayScreen starts at `Levels[0]` and goes to the next one when every pellet is eaten; after the last one you win.",
+      ["A new level by hand: copy `Levels/Level2.cs` to `Level3.cs`, rename the class, give it its own map array here, and add `new Level3()` to this list.", "Or in **build → levels → + add level**."]);
+    f.part("public static readonly string[] Level1Maze =", "The maps, as text",
+      "One array per level. One string per row, one character per cell. " + Object.keys(p.map.legend).map(ch => "`" + (ch === " " ? "space" : ch) + "` " + legendText(p.map.legend[ch])).join(", ") + ".",
+      ["Draw them in **build → levels** instead of typing them."]);
     return f.done();
+  }
+
+  /* ------------------------------------------------------------ Levels/Level.cs, Level1.cs, Level2.cs... */
+  function genLevels(p) {
+    const levels = levelsOf(p);
+    const base = File_("Levels/Level.cs");
+    base.add(`namespace PacManPD1
+{
+    public abstract class Level
+    {
+        #region Properties
+
+        public abstract string Name { get; }
+
+        public abstract string[] MazeText { get; }
+
+        public virtual float PlayerSpeedFactor
+        {
+            get { return 1f; }
+        }
+
+        public virtual float GhostSpeedFactor
+        {
+            get { return 1f; }
+        }
+
+        #endregion
+    }
+}`);
+    base.part("public abstract class Level", "Level: what every level has",
+      "An **abstract** class, like `Screen`: you never make a `new Level()`, only a `new Level1()` or `new Level2()`. Every level must say its `Name` and its map (`MazeText`): those are **abstract**, without a body. The speeds are **virtual**: they have a normal value (`1f`, so the speed from the settings), and a level only overrides them when it is faster or slower.",
+      ["A level that is 20% faster for the ghosts: `public override float GhostSpeedFactor { get { return GameSettings.LEVEL2GHOSTSPEEDFACTOR; } }` with the constant 1.2f in GameSettings."]);
+    const files = [base.done()];
+    levels.forEach((l, i) => {
+      const n = i + 1, f = File_(`Levels/Level${n}.cs`);
+      f.add(`namespace PacManPD1
+{
+    public class Level${n} : Level
+    {
+        #region Properties
+
+        public override string Name
+        {
+            get { return GameSettings.LEVEL${n}NAME; }
+        }
+
+        public override string[] MazeText
+        {
+            get { return GameSettings.Level${n}Maze; }
+        }
+${l.playerSpeed !== 100 ? `
+        public override float PlayerSpeedFactor
+        {
+            get { return GameSettings.LEVEL${n}PLAYERSPEEDFACTOR; }
+        }
+` : ""}${l.ghostSpeed !== 100 ? `
+        public override float GhostSpeedFactor
+        {
+            get { return GameSettings.LEVEL${n}GHOSTSPEEDFACTOR; }
+        }
+` : ""}
+        #endregion
+    }
+}`);
+      f.part(`public class Level${n} : Level`, `Level${n}: ${l.name}`,
+        `Inherits from \`Level\` and fills in what is abstract: its name and its map (\`GameSettings.Level${n}Maze\`).` +
+        (l.playerSpeed !== 100 || l.ghostSpeed !== 100 ? ` It also **overrides** ${[l.playerSpeed !== 100 ? `the player speed (${l.playerSpeed}%)` : "", l.ghostSpeed !== 100 ? `the ghost speed (${l.ghostSpeed}%)` : ""].filter(Boolean).join(" and ")}; everything else keeps the value from \`Level\`.` : " The speeds are not overridden, so they stay normal (factor 1)."),
+        ["Change it in **build → levels**."]);
+      files.push(f.done());
+    });
+    return files;
   }
   function legendText(l) { return l.spawn ? `${l.ground} with a ${l.spawn}` : l.ground; }
 
@@ -1924,6 +2037,8 @@ namespace PacManPD1
 ${h.uses.random ? `
         private static readonly Random _random = new Random();
 ` : ""}
+        private int _levelIndex;
+        private Level _currentLevel;
         private MazeRenderer _mazeRenderer;
         private ${pl.name} _player;
 ${pickupTypes.map(o => `        private List<${o.name}> ${listField(o.name)};`).join(NL)}
@@ -1942,9 +2057,25 @@ ${extraFields.map(x => "        " + x).join(NL)}
 
         public override void Initialize()
         {
-            GameSettings.CurrentMaze = Maze.FromText(GameSettings.MazeText);
+            _score = 0;
+            _elapsedSeconds = 0;
+            _gameEnded = false;
+${p.variables.map(v => `            ${varField(v.name)} = ${(v.type || "int") === "bool" ? (String(v.start) === "true" ? "true" : "false") : v.type === "string" ? csString(v.start || "") : "GameSettings." + up(v.name) + "START"};`).join(NL)}
+            Hud.Clear();
+${usesScripts ? "            _scripts = new List<Script>();" : ""}
+${extraInits.map(x => "            " + x).join(NL)}
+            LoadLevel(0);
+${startLines.length ? NL + ind(startLines.join(NL), 12) : ""}
+        }
+
+        private void LoadLevel(int levelIndex)
+        {
+            _levelIndex = levelIndex;
+            _currentLevel = GameSettings.Levels[levelIndex];
+            GameSettings.CurrentMaze = Maze.FromText(_currentLevel.MazeText);
             _mazeRenderer = new MazeRenderer(GameSettings.CurrentMaze);
             _player = new ${pl.name}(GameSettings.CurrentMaze.SpawnCells(${charLit(spawnChars(p, pl.name)[0] || "P")})[0]);
+            _player.MovementSpeed *= _currentLevel.PlayerSpeedFactor;
 ${pickupTypes.map(o => `
             ${listField(o.name)} = new List<${o.name}>();
 ${spawnChars(p, o.name).map(ch => `            foreach (Point cell in GameSettings.CurrentMaze.SpawnCells(${charLit(ch)}))
@@ -1952,17 +2083,11 @@ ${spawnChars(p, o.name).map(ch => `            foreach (Point cell in GameSettin
 ${hasEnemies ? `
             ${enemyList} = new List<${B}>();
 ${enemies(p).map(o => spawnChars(p, o.name).map(ch => `            foreach (Point cell in GameSettings.CurrentMaze.SpawnCells(${charLit(ch)}))
-                ${enemyList}.Add(new ${o.name}(cell, _player));`).join(NL)).join(NL)}` : ""}
-
-            _score = 0;
-            _elapsedSeconds = 0;
-            _gameEnded = false;
-${p.variables.map(v => `            ${varField(v.name)} = ${(v.type || "int") === "bool" ? (String(v.start) === "true" ? "true" : "false") : v.type === "string" ? csString(v.start || "") : "GameSettings." + up(v.name) + "START"};`).join(NL)}
-            Hud.Clear();
-${usesScripts ? "            _scripts = new List<Script>();" : ""}
+                ${enemyList}.Add(new ${o.name}(cell, _player));`).join(NL)).join(NL)}
+            foreach (${B} ${lowerFirst(B)} in ${enemyList})
+                ${lowerFirst(B)}.MovementSpeed *= _currentLevel.GhostSpeedFactor;` : ""}
 ${h.uses.spawn ? "            _spawnQueue = new List<GameObject>();" : ""}
-${extraInits.map(x => "            " + x).join(NL)}
-${startLines.length ? NL + ind(startLines.join(NL), 12) : ""}
+${levelsOf(p).length > 1 ? "            Hud.Show(_currentLevel.Name, GameSettings.LEVELMESSAGESECONDS);" : ""}
         }
 
         public override void Update(GameTime gameTime)
@@ -2016,7 +2141,17 @@ ${usesScripts ? `
             _gameEnded = true;
             GameSettings.ChangeScreen(new GameOverScreen(_score, won));
         }
-
+${h.uses.nextLevel ? `
+        private void NextLevel()
+        {
+            if (_levelIndex + 1 >= GameSettings.Levels.Length)
+            {
+                EndGame(true);
+                return;
+            }
+            LoadLevel(_levelIndex + 1);
+        }
+` : ""}
 ${h.uses.resetAll ? `        private void ResetPositions()
         {
             _player.ResetToStart();
@@ -2064,6 +2199,7 @@ ${hudLayout(p).map(hh => `            DrawHudLine(spriteBatch, new Vector2(GameS
     function hudValue(hh) {
       if (hh.value === "score") return "_score.ToString()";
       if (hh.value === "highscore") return "Math.Max(HighscoreList.Best, _score).ToString()";
+      if (hh.value === "level") return "(_levelIndex + 1).ToString()";
       if (hh.value === "time") return 'TimeSpan.FromSeconds(_elapsedSeconds).ToString(@"mm\\:ss")';
       if (hh.value.startsWith("var:")) return varField(hh.value.slice(4)) + ".ToString()";
       if (hh.value.startsWith("pl:")) {
@@ -2078,9 +2214,13 @@ ${hudLayout(p).map(hh => `            DrawHudLine(spriteBatch, new Vector2(GameS
 
     f.part("#region Fields", "The fields: everything on the screen",
       `The maze and its renderer, the player, ${pickupTypes.map(o => "a `List<" + o.name + ">`").join(", ")}${hasEnemies ? `, one \`List<${B}>\` that holds every enemy (of all ${enemies(p).length} kinds)` : ""}, the score, the time${p.variables.length ? ", your variables (" + p.variables.map(v => v.name).join(", ") + ")" : ""}. \`_gameEnded\` makes sure nothing runs after the game has ended in this frame.${usesScripts ? " `_scripts`: the block scripts that are waiting right now." : ""}${h.uses.spawn ? " `_spawnQueue`: objects made by a block this frame; they join their list at the end of Update (a list can't change while a foreach goes through it)." : ""}${extraFields.length ? " The other fields remember things for the events (what was touched already, whether a condition was true last frame)." : ""}`);
-    f.part("public override void Initialize()", "Initialize: the game is built here",
-      "Runs once, from `ChangeScreen(new PlayScreen())`. (1) `Maze.FromText` turns the map text into a maze. (2) The renderer. (3) The player on its letter. (4) For every letter that places objects: one object per cell, in its list. (5) Score, time and variables start at their start values." + (startLines.length ? " (6) At the end: the events that start with **when the game starts**." : ""),
+    f.part("public override void Initialize()", "Initialize: the game starts here",
+      "Runs once, from `ChangeScreen(new PlayScreen())`. Score, time and your variables start at their start values, then `LoadLevel(0)` builds the first level." + (startLines.length ? " At the end: the events that start with **when the game starts**." : ""),
+      ["Score, time and variables are set here and not in LoadLevel, so they **stay** when you go to the next level."]);
+    f.part("private void LoadLevel(int levelIndex)", "LoadLevel: one level is built here",
+      "(1) Which level: `GameSettings.Levels[levelIndex]`, a `Level1`, `Level2`... (2) `Maze.FromText` turns its map text into a maze, and the renderer draws it. (3) The player on its letter. (4) For every letter that places objects: one object per cell, in its list. (5) The level's speed factors: `*=` multiplies the speed from the settings (`1f` = unchanged)." + (levelsOf(p).length > 1 ? " (6) The level's name as a HUD message." : ""),
       ["Order matters: the player must exist before the enemies, because every enemy gets it."]);
+    h.uses.nextLevel && f.part("private void NextLevel()", "NextLevel", "Is there a level after this one? Then `LoadLevel` builds it (score, time and variables stay). If this was the last one: `EndGame(true)`, you win.");
     f.part("public override void Update(GameTime gameTime)", "Update: one frame of the game",
       "Time goes up, the player and every enemy move (polymorphism: every enemy runs its own ChooseDirection). Then every **event** is checked, in the order of the build window. If one ended the game, the rest is skipped." + (usesScripts ? " Then every waiting **script** gets the seconds of this frame." : "") + " At the end, objects that were removed (`IsActive = false`) are taken out of their lists with `RemoveAll`.",
       ["`RemoveAll(pellet => !pellet.IsActive)`: the part with `=>` is a lambda, a small function without a name: “remove every pellet that is not active”."]);
@@ -2260,16 +2400,22 @@ ${p.sounds.map(x => `            GameSettings.${x.name}Sound = Content.Load<Soun
     if (!player(p)) problems.push("There is no player object.");
     const pl = player(p);
     if (pl && !spawnChars(p, pl.name).length) problems.push(`No map letter places the ${pl.name}.`);
-    if (pl && spawnChars(p, pl.name).length && !p.map.rows.some(r => spawnChars(p, pl.name).some(ch => r.includes(ch)))) problems.push(`The map has no ${spawnChars(p, pl.name).join("/")} for the ${pl.name}.`);
+    const levels = levelsOf(p);
+    levels.forEach((l, i) => {
+      const where = levels.length > 1 ? `${l.name}: ` : "";
+      if (pl && spawnChars(p, pl.name).length && !l.rows.some(r => spawnChars(p, pl.name).some(ch => r.includes(ch)))) problems.push(`${where}the map has no ${spawnChars(p, pl.name).join("/")} for the ${pl.name}.`);
+      if (l.rows.length !== levels[0].rows.length || l.rows.some(r => r.length !== levels[0].rows[0].length)) { if (i) problems.push(`${where}the map must be as big as level 1 (${levels[0].rows[0].length} × ${levels[0].rows.length}).`); }
+      l.rows.forEach((r, y) => [...r].forEach(ch => { if (!p.map.legend[ch]) problems.push(`${where}map row ${y + 1} uses "${ch}", which is not in the legend.`); }));
+      if (enemies(p).length && !l.rows.some(r => r.includes("-"))) problems.push(`${where}enemies need a door (-) to leave the house.`);
+    });
+    if (levels.some(l => !l.name.trim())) problems.push("Every level needs a name.");
     const names = p.objects.map(o => o.name);
     if (new Set(names).size !== names.length) problems.push("Two objects have the same name.");
     p.objects.forEach(o => { if (!/^[A-Z][A-Za-z0-9]*$/.test(o.name)) problems.push(`"${o.name}" is not a good class name: start with a capital, letters and digits only.`); });
-    const RESERVED = ["GameObject", "Game1", "Screen", "PlayScreen", "StartScreen", "GameOverScreen", "Maze", "MazeRenderer", "Grid", "SpriteSheet", "SpriteSheetAnimation", "UserInput", "GameSettings", "HighscoreList", "HighscoreEntry", "CellType", "Program", p.enemyBase.name];
+    const RESERVED = ["GameObject", "Game1", "Screen", "Level", ...levelsOf(p).map((l, i) => "Level" + (i + 1)), "PlayScreen", "StartScreen", "GameOverScreen", "Maze", "MazeRenderer", "Grid", "SpriteSheet", "SpriteSheetAnimation", "UserInput", "GameSettings", "HighscoreList", "HighscoreEntry", "CellType", "Program", p.enemyBase.name];
     p.objects.forEach(o => { if (RESERVED.includes(o.name)) problems.push(`"${o.name}" is already a class of the project. Pick another name.`); });
     const widths = new Set(p.map.rows.map(r => r.length));
     if (widths.size > 1) problems.push("Not every map row has the same length (the short ones get walls added).");
-    p.map.rows.forEach((r, y) => [...r].forEach(ch => { if (!p.map.legend[ch]) problems.push(`Map row ${y + 1} uses "${ch}", which is not in the legend.`); }));
-    if (enemies(p).length && !p.map.rows.some(r => r.includes("-"))) problems.push("Enemies need a door (-) to leave the house.");
     const evNames = p.events.map(eventMethodName);
     if (new Set(evNames).size !== evNames.length) problems.push("Two events have the same name (their C# methods would have the same name).");
     p.events.forEach(e => { if (e.trigger.type === "message" && !e.trigger.message) problems.push(`Event "${e.name}": give the message a name.`); });
@@ -2284,7 +2430,7 @@ ${p.sounds.map(x => `            GameSettings.${x.name}Sound = Content.Load<Soun
     const consts = makeConstants(p);
     p._consts = consts;
     const play = genPlayScreen(p);
-    const files = [genSettings(p, consts), genMazeSettings(p), genMaze(p), genGame1(p), genStartScreen(p), play, genHud()];
+    const files = [genSettings(p, consts), genMazeSettings(p), ...genLevels(p), genMaze(p), genGame1(p), genStartScreen(p), play, genHud()];
     if (p.events.some(isWaiting)) files.push(genScript());
     const clsProblems = [], blockLines = Object.assign({}, play.blockLines);
     const withCls = (file, cls, o) => {
@@ -2303,6 +2449,6 @@ ${p.sounds.map(x => `            GameSettings.${x.name}Sound = Content.Load<Soun
     return { files, problems: [...new Set(validate(p).concat(play.problems, clsProblems))], constants: consts, blockLines };
   }
 
-  const api = { TYPES, clsOf, parentOf, findMember, memberCs, emptyCls, DEFAULT_PROJECT, generate, validate, describeEvent, blockText, hatText, BEHAVIOUR, upgradeProject, upgradeEvent, eachNode, newId, isWaiting, eventMethodName, STMT_KINDS };
+  const api = { TYPES, levelsOf, clsOf, parentOf, findMember, memberCs, emptyCls, DEFAULT_PROJECT, generate, validate, describeEvent, blockText, hatText, BEHAVIOUR, upgradeProject, upgradeEvent, eachNode, newId, isWaiting, eventMethodName, STMT_KINDS };
   if (typeof module !== "undefined") module.exports = api; else root.GEN = api;
 })(this);

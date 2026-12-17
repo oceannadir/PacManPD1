@@ -4,304 +4,283 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pacman pd1. the PD1 exam, solved.</title>
-<meta name="description" content="A finished PacMan in C# and MonoGame for Platform Development 1, a C# masterclass of the whole course, a block editor that writes the C# for you, and the PD1 exam quiz. Learn it in 3 days.">
+<meta name="description" content="A PacMan for Platform Development 1 at Howest DAE, with a dashboard around it: build the game with blocks that write C#, play it right away, read every line explained, learn the C# of the course and practise the theory quiz.">
+<link rel="icon" href="demo/favicon.png">
+<script>try{var t=JSON.parse(localStorage.getItem("pm_theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}</script>
 <style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--ink:#000;--paper:#fff;--soft:#f3f3f3;--mid:#8a8a8a;--line:1px solid #000;
-  --a:#ff551f;--b:#1fc0ff;--c:#ff1fa6;--d:#ffe51f;--e:#1ceb6f;
-  --serif:"Times New Roman",Times,serif;--sans:Arial,Helvetica,sans-serif;--code:"Courier New",Courier,monospace}
-html{scroll-behavior:smooth}
-body{font-family:var(--sans);color:var(--ink);background:var(--paper);overflow-x:clip;font-size:17px;line-height:1.5}
-a{color:inherit}
-:focus-visible{outline:3px solid var(--b);outline-offset:3px}
+@font-face{font-family:"Outfit";src:url(demo/fonts/outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Darker Grotesque";src:url(demo/fonts/darker.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Space Mono";src:url(demo/fonts/spacemono.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F3F3F1;--ink:#1A1A1A;--ink2:#6E6E6A;--ghost:#B3B3AE;--hair:#E1E1DD;--well:#EAEAE6;--sig:#FF3A1F;
+  --sans:"Outfit",system-ui,"Segoe UI",Arial,sans-serif;--display:"Darker Grotesque","Outfit",system-ui,sans-serif;--code:"Space Mono",Consolas,monospace;
+  --ease:cubic-bezier(.25,1.3,.5,1);--pad:clamp(20px,5vw,72px);color-scheme:light}
+:root[data-theme=dark]{--bg:#141414;--ink:#ECECE8;--ink2:#94948F;--ghost:#4C4C49;--hair:#272725;--well:#1D1D1C;--sig:#FF4B2F;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit;text-decoration:underline;text-decoration-color:var(--ghost);text-underline-offset:4px}
+a:hover{text-decoration-color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+code{font-family:var(--code);font-size:.8em;background:var(--well);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+:focus-visible{outline:1.5px solid var(--ink);outline-offset:4px;border-radius:2px}
+::selection{background:var(--ink);color:var(--bg)}
+h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.03em;line-height:.9}
+.dot::before{content:"";display:inline-block;width:.38em;height:.38em;border-radius:50%;background:var(--sig);margin-right:.45em;vertical-align:.12em}
+.word{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink2);transition:color .15s,transform .12s}
+.word:hover{color:var(--ink)}.word:active{transform:translateY(1px)}
+.word.on{color:var(--ink);font-weight:500}
+.mono{font-family:var(--code);font-size:12px;color:var(--ghost);letter-spacing:0}
+.lt,.dk{display:block}:root[data-theme=dark] .lt,:root:not([data-theme=dark]) .dk{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
-.dots{background:radial-gradient(circle at 1px 1px,#d9d9d9 1px,transparent 0) 0 0/18px 18px}
-.win{background:#fff;border:var(--line);border-radius:14px;box-shadow:7px 7px 0 #000;overflow:hidden}
-.bar{height:28px;display:flex;align-items:center;gap:10px;padding:0 10px;border-bottom:var(--line);background:var(--a);font:12px var(--code)}
-.bar i{width:11px;height:11px;border:var(--line);border-radius:50%;background:#fff;display:inline-block;margin-right:4px}
-.bar span{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.btn{display:inline-block;border:var(--line);border-radius:999px;padding:12px 26px;background:#fff;font:600 17px var(--sans);text-decoration:none;cursor:pointer;color:#000}
-.btn.fill{background:#000;color:#fff}
-.btn.fill:hover{background:var(--c)}
-.btn:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 #000}
-.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
-h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
-.lowres{display:block;max-width:100%;height:auto;image-rendering:pixelated}
 </style>
 </head>
 <body>
 
 <style>
-.top{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:14px;padding:10px 18px;background:rgba(255,255,255,.92);border-bottom:var(--line);backdrop-filter:blur(6px)}
-.clock{font:13px var(--code);background:#000;color:#fff;padding:3px 8px;border-radius:4px}
-.brand{font:26px var(--serif);letter-spacing:-.5px}
+.top{position:sticky;top:0;z-index:20;height:60px;display:flex;align-items:center;gap:26px;padding:0 var(--pad);background:var(--bg);border-bottom:1px solid var(--hair)}
+.top .brand{font:500 22px/1 var(--display);letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
 .top .sp{flex:1}
-.top .btn{padding:7px 16px;font-size:14px}
-.top .btn.fill{padding:10px 26px;font-size:17px;background:var(--c);color:#000;box-shadow:3px 3px 0 #000}
-.top .btn.fill:hover{background:#000;color:#fff}
-@media (max-width:600px){.top .hide{display:none}.brand{font-size:21px}}
+.top nav{display:flex;gap:24px;font-size:15px;overflow-x:auto;white-space:nowrap}
+@media (max-width:760px){.top nav .hide{display:none}.top .mono{display:none}}
 </style>
-<header class="top"><span class="clock" id="clock">00:00:00</span><span class="brand">pacman pd1.</span><span class="sp"></span><a class="btn hide" href="#inside">what's inside</a><a class="btn hide" href="demo/">try it in the browser</a><a class="btn fill" href="#download" data-dl>Download ↓</a></header>
+<header class="top">
+  <a class="brand" href="#">pacman pd1.</a><span class="mono" id="clock">00:00:00</span><span class="sp"></span>
+  <nav><a class="word hide" href="#inside">what's inside</a><a class="word hide" href="#days">three days</a><a class="word hide" href="#brief">the brief</a><a class="word" href="demo/">try it</a><a class="word on dot" href="#download">download</a><button class="word" id="theme">dark</button></nav>
+</header>
 
 <style>
-.hero{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:70px 16px 30px;text-align:center}
-.hero .win{box-shadow:4px 4px 0 #000;border-radius:10px}
-.hero .bar{height:20px;font-size:11px}
-.hero .win img{display:block;width:240px;height:180px}
-.hero .q{font:20px var(--code);min-height:1.5em}
-.hero .q i{display:inline-block;width:.6em;height:1em;background:#000;vertical-align:-2px;animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-.hero .hint{font:12px var(--code);color:var(--mid);text-decoration:none}
+.hero{padding:clamp(70px,12vh,150px) var(--pad) 0;max-width:1440px;margin:0 auto}
+.hero h1{font-size:clamp(76px,14.5vw,232px);letter-spacing:-.045em;line-height:.8;padding-bottom:.08em}
+.hero h1 span{display:block;animation:rise .9s var(--ease) both}
+.hero h1 span+span{color:var(--ghost);animation-delay:.12s}
+@keyframes rise{from{opacity:0;transform:translateY(.25em)}}
+.hero .row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:40px 72px;margin-top:clamp(36px,6vh,64px);align-items:end}
+.hero .lead{font-size:clamp(19px,1.7vw,23px);line-height:1.45;color:var(--ink2);max-width:34ch}
+.hero .lead b{color:var(--ink);font-weight:500}
+.hero .acts{display:flex;gap:30px;flex-wrap:wrap;margin-top:28px;font-size:18px}
+.count{border-top:1px solid var(--hair);padding-top:18px}
+.count b{display:block;font:400 clamp(84px,9vw,132px)/.8 var(--display);letter-spacing:-.05em}
+.count p{font-size:15px;color:var(--ink2);margin-top:12px;max-width:30ch}
+.shot{margin:clamp(56px,9vh,100px) auto 0;padding:0 var(--pad);max-width:1440px}
+.shot img{width:100%;height:auto;border-radius:10px;box-shadow:0 0 0 1px var(--hair)}
+@media (max-width:820px){.hero .row{grid-template-columns:1fr}}
 </style>
-<section class="hero" id="hero">
-  <div class="win"><div class="bar"><span>pd1_final.exe</span></div><img src="img/hero.jpg" alt="The PacMan maze, with the ghosts out of their house"></div>
-  <div class="q"><span id="qt"></span><i></i></div>
-  <a class="hint" href="#ramp">scroll</a>
-</section>
-
-<style>
-.ramp{padding:12vh 0 12vh;background:#fff}
-.ramp .lines{font-family:var(--serif);font-size:clamp(34px,5.4vw,78px);line-height:1.08;letter-spacing:-.02em}
-.ramp .lines span{opacity:.12;transition:opacity .35s}
-.ramp .lines span.on{opacity:1}
-.ramp .lines em{font-style:normal;background:var(--d);padding:0 .12em}
-.ramp .sub{margin-top:34px;max-width:62ch;font-size:19px}
-</style>
-<section class="ramp dots" id="ramp">
-  <div class="wrap">
-    <div id="noworries" style="margin-bottom:28px"></div>
-    <p class="lines" id="rampLines">Got you, per usual.</p>
-    <p class="sub">Make the game just as you want it, learn all the C# of the course and walk into the exam knowing every line of your own code, in like 3 days?</p>
-  </div>
-</section>
-
-<style>
-.inside{position:relative;height:calc(var(--n) * 90vh + 100vh)}
-.inside .stick{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:40px;align-items:center;padding:80px 32px 24px;max-width:1440px;margin:0 auto}
-.inside .list{list-style:none;counter-reset:f}
-.inside .list li{padding:7px 0 7px 16px;border-left:3px solid #ddd;transition:border-color .3s,opacity .3s;opacity:.4}
-.inside .list li.on{opacity:1;border-left-color:var(--c)}
-.inside .list b{display:block;font:400 clamp(19px,1.9vw,27px) var(--serif);line-height:1.1}
-.inside .list p{font-size:15px;max-width:44ch;margin-top:6px;display:none}
-.inside .list li.on p{display:block}
-.inside .screen{position:relative;aspect-ratio:1280/800}
-.inside .screen .win{position:absolute;inset:0;opacity:0;transform:translateY(30px) scale(.97);transition:opacity .45s,transform .45s}
-.inside .screen .win.on{opacity:1;transform:none}
-.inside .screen img{width:100%;display:block}
-.inside h2{font-size:clamp(36px,4.4vw,64px);line-height:1;margin-bottom:14px}
-@media (max-width:860px){.inside{height:auto}.inside .stick{position:static;height:auto;grid-template-columns:1fr;padding:60px 18px}.inside .list li{opacity:1;border-left-color:var(--c)}.inside .list p{display:block}.inside .screen{display:none}.inside .list img{display:block!important;width:100%;margin-top:10px;border:var(--line);border-radius:10px}}
-</style>
-<section class="inside" id="inside" style="--n:9">
-  <div class="stick">
-    <div><h2>what's inside.</h2><ol class="list" id="feat"></ol></div>
-    <div class="screen" id="screens"></div>
-  </div>
-</section>
-
-<style>
-.days{position:relative;height:165vh;background:#000;color:#fff}
-.days .stick{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
-.days h2{font-size:clamp(44px,7vw,110px);line-height:.95;padding:0 32px;margin-bottom:34px}
-.days .track{display:flex;gap:28px;padding:0 32px;transform:translateX(calc(var(--p,0) * -1 * (100% - 100vw + 64px)));width:max-content}
-.days .card{width:min(78vw,560px);background:#fff;color:#000;border-radius:16px;border:var(--line);box-shadow:8px 8px 0 var(--a);overflow:hidden}
-.days .card .bar{background:var(--k)}
-.days .card div.t{padding:22px 26px 26px}
-.days .card h3{font-size:44px;line-height:1}
-.days .card ul{margin:14px 0 0 20px}
-.days .card li{margin:6px 0}
-@media (max-width:860px){.days{height:auto}.days .stick{position:static;height:auto;padding:80px 0}.days .track{flex-direction:column;width:auto;transform:none}.days .card{width:auto}}
-</style>
-<section class="days" id="days">
-  <div class="stick">
-    <h2>three days. that's it.</h2>
-    <div class="track" id="track">
-      <article class="card" style="--k:var(--b)"><div class="bar"><i></i><i></i><i></i><span>day_1.exe</span></div><div class="t"><h3>Day 1. Learn C#.</h3><ul><li>45 short lessons from zero: variables, methods, if, loops, lists, classes, inheritance, abstract, polymorphism, LINQ, files.</li><li>Drawings and schemes for every idea, and every lesson points at the line in your own game that uses it.</li><li>40 exercises that compile your code and test it.</li></ul></div></article>
-      <article class="card" style="--k:var(--e)"><div class="bar"><i></i><i></i><i></i><span>day_2.exe</span></div><div class="t"><h3>Day 2. Build your game.</h3><ul><li>Blocks like Scratch, but they write C#: events, loops with waits, conditions, your own variables.</li><li>Your own classes: fields, properties with get and set, constructors, methods, virtual and override.</li><li>Ghost brains, free or grid movement, the HUD and the start screen. The mirror plays every change right away.</li></ul></div></article>
-      <article class="card" style="--k:var(--c)"><div class="bar"><i></i><i></i><i></i><span>day_3.exe</span></div><div class="t"><h3>Day 3. Own the code.</h3><ul><li>Every .cs file explained part by part, and a live map of which class sends what to which.</li><li>The PD1 question bank as a quiz: mock exams, write-the-code cards and your mistakes to practise again.</li><li>Change things by hand in Visual Studio. The dashboard keeps every version.</li><li>Done? <b>Export for LEHO</b>: a clean zip, named the way the assignment asks.</li></ul></div></article>
+<section class="hero">
+  <h1><span>pacman pd1.</span><span>the exam, solved.</span></h1>
+  <div class="row">
+    <div>
+      <p class="lead">A PacMan for <b>Platform Development 1</b>, with everything around it. Make the game exactly how you want it, learn all the C# of the course and walk into the exam knowing every line of your own code. In about three days.</p>
+      <div class="acts"><a class="word on dot" href="#download">Download PacManPD1.zip</a><a class="word" href="demo/">Try it in the browser</a></div>
     </div>
+    <div class="count"><b id="days-left">17</b><p class="dot" id="days-text">days until the FINAL hand-in on LEHO, January 3rd, 23:59.</p></div>
+  </div>
+</section>
+<div class="shot"><img class="lt" src="img/home-light.jpg" alt="The dashboard: read me, with what you need to pass PD1" width="1440" height="900"><img class="dk" src="img/home-dark.jpg" alt="" width="1440" height="900"></div>
+
+<style>
+.sec{padding:clamp(100px,16vh,180px) var(--pad) 0;max-width:1440px;margin:0 auto}
+.sec>h2{font-size:clamp(56px,8vw,120px);letter-spacing:-.04em}
+.sec>h2 span{color:var(--ghost)}
+.sec>.intro{font-size:19px;color:var(--ink2);max-width:46ch;margin-top:22px}
+#inside{position:relative;height:calc(var(--n,9) * 80vh)}
+.stick{position:sticky;top:60px;height:calc(100vh - 60px);display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,2fr);gap:56px;align-items:center}
+.feat{list-style:none}
+.feat li button{display:block;text-align:left;font:600 clamp(26px,2.6vw,38px)/1.05 var(--display);letter-spacing:-.02em;color:var(--ghost);padding:3px 0;transition:color .25s,transform .3s var(--ease)}
+.feat li button:hover{color:var(--ink2)}
+.feat li.on button{color:var(--ink);font-weight:700;transform:translateX(6px)}
+.feat li p{display:grid;grid-template-rows:0fr;font-size:15px;line-height:1.55;color:var(--ink2);max-width:36ch;transition:grid-template-rows .35s var(--ease),margin .35s}
+.feat li p span{overflow:hidden}
+.feat li.on p{grid-template-rows:1fr;margin:8px 0 14px 6px}
+.screens{position:relative;aspect-ratio:16/10}
+.screens figure{position:absolute;inset:0;opacity:0;transform:translateY(12px) scale(.985);transition:opacity .35s,transform .45s var(--ease)}
+.screens figure.on{opacity:1;transform:none}
+.screens img{width:100%;height:100%;object-fit:cover;object-position:top left;border-radius:10px;box-shadow:0 0 0 1px var(--hair)}
+.mob{display:none}
+@media (max-width:900px){
+  #inside{height:auto}.stick{display:none}.mob{display:block}
+  .mob article{padding:34px 0;border-top:1px solid var(--hair)}
+  .mob h3{font-size:36px;font-weight:600}.mob p{color:var(--ink2);margin:10px 0 18px}
+  .mob img{width:100%;height:auto;border-radius:8px;box-shadow:0 0 0 1px var(--hair)}
+}
+</style>
+<section class="sec" id="inside-head">
+  <h2>what's inside.</h2>
+  <p class="intro">One double-click opens a dashboard with your game, its code, the lessons and the quiz. Everything you change is real C#, in a real MonoGame project.</p>
+</section>
+<section class="sec" id="inside" style="padding-top:40px">
+  <div class="stick"><ul class="feat" id="feat"></ul><div class="screens" id="screens"></div></div>
+  <div class="mob" id="mob"></div>
+</section>
+
+<style>
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 56px;margin-top:64px}
+.day{border-top:1px solid var(--hair);padding-top:26px}
+.day .n{font:400 clamp(90px,10vw,150px)/.75 var(--display);letter-spacing:-.05em;color:var(--ghost);transition:color .4s}
+.day.on .n{color:var(--ink)}
+.day h3{font-size:34px;font-weight:600;margin:24px 0 16px;line-height:1}
+.day ul{list-style:none;color:var(--ink2);font-size:15.5px}
+.day li{padding:10px 0;border-bottom:1px solid var(--hair)}
+.done{margin-top:46px;font-size:19px;color:var(--ink2)}
+.done b{color:var(--ink);font-weight:500}
+@media (max-width:900px){.days{grid-template-columns:1fr;gap:40px}}
+</style>
+<section class="sec" id="days">
+  <h2>three days. <span>that's it.</span></h2>
+  <div class="days" id="daylist"></div>
+  <p class="done">Done? <b>Export for LEHO</b> makes a clean zip of your game, named the way the assignment asks.</p>
+</section>
+
+<style>
+.brief{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:56px;margin-top:64px;align-items:start}
+.brief .total b{display:block;font:400 clamp(110px,13vw,200px)/.75 var(--display);letter-spacing:-.05em}
+.brief .total p{color:var(--ink2);margin-top:18px;max-width:28ch;font-size:15.5px}
+.reqs{list-style:none}
+.reqs li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:18px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--hair);opacity:.25;transform:translateX(-8px);transition:opacity .5s,transform .5s var(--ease)}
+.reqs li.on{opacity:1;transform:none}
+.reqs li:first-child{border-top:1px solid var(--hair)}
+.reqs i{width:14px;height:14px;border-radius:3px;background:var(--ink);display:grid;place-items:center;color:var(--bg);font:700 10px/1 var(--sans);font-style:normal;transform:translateY(2px)}
+.reqs code{background:none;padding:0;color:var(--ink2);font-size:12px;text-align:right}
+@media (max-width:900px){.brief{grid-template-columns:1fr}.reqs li{grid-template-columns:22px minmax(0,1fr)}.reqs code{grid-column:2;text-align:left}}
+</style>
+<section class="sec" id="brief">
+  <h2>everything <span>the brief asks for.</span></h2>
+  <div class="brief">
+    <div class="total"><b id="reqn">12</b><p>mandatory specifications on the LEHO assignment, and where each one lives in your code.</p></div>
+    <ul class="reqs" id="reqs"></ul>
   </div>
 </section>
 
 <style>
-.req{padding:16vh 0}
-.req h2{font-size:clamp(40px,5.5vw,80px);line-height:1;margin-bottom:12px}
-.req .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin-top:34px}
-.req .item{display:flex;gap:14px;align-items:flex-start;border:var(--line);border-radius:12px;padding:14px 16px;background:#fff;opacity:.25;transform:translateY(16px);transition:opacity .4s,transform .4s}
-.req .item.on{opacity:1;transform:none}
-.req .tick{flex:none;width:28px;height:28px;border:var(--line);border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--e)}
-.req code{font:14px var(--code);background:var(--soft);padding:1px 5px;border-radius:4px}
+#download{padding-bottom:40px}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:56px;margin-top:56px;align-items:start}
+.dl .big{font:600 clamp(28px,2.6vw,38px)/1.1 var(--display);letter-spacing:-.02em}
+.dl .meta{color:var(--ink2);font-size:15px;margin-top:12px}
+.dl .alt{margin-top:26px;font-size:17px}
+.steps{list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--hair)}
+.steps li:first-child{border-top:1px solid var(--hair)}
+.steps li::before{counter-increment:s;content:counter(s);font:400 52px/.8 var(--display);color:var(--ghost)}
+.steps b{display:block;font-weight:500;font-size:17px}
+.steps span{color:var(--ink2);font-size:15px}
+.note{margin-top:30px;color:var(--ink2);font-size:14.5px;max-width:70ch}
+@media (max-width:900px){.dl{grid-template-columns:1fr}}
 </style>
-<section class="req dots" id="req">
-  <div class="wrap">
-    <h2>everything the brief asks for.</h2>
-    <p style="max-width:60ch">The assignment on Leho has a list of mandatory specifications. This is that list, and where each one lives in your code.</p>
-    <div class="grid" id="reqs"></div>
+<section class="sec" id="download">
+  <h2>download. <span>one zip.</span></h2>
+  <div class="dl">
+    <div>
+      <a class="big word on dot" href="PacManPD1.zip" download>PacManPD1.zip</a>
+      <p class="meta">Windows. Needs the free .NET 8 SDK. About 460 KB.</p>
+      <p class="alt">Want to look first? <a href="demo/">Try it in the browser</a>, nothing to install.</p>
+    </div>
+    <ol class="steps" id="steps"></ol>
   </div>
+  <p class="note">The dashboard works right away. To build and play the real game you need the free <a href="https://dotnet.microsoft.com/download/dotnet/8.0" rel="noopener">.NET 8 SDK</a> (Visual Studio 2022 with the .NET workload already has it). The MonoGame tools install themselves on the first build; you need internet that time. Something broken? Send <code>.engine_room\dashboard\server_log.txt</code> to ocean.nadir@gmail.com.</p>
 </section>
 
 <style>
-.dl{min-height:100vh;display:grid;place-items:center;text-align:center;padding:120px 24px;background:var(--d);border-top:var(--line);border-bottom:var(--line)}
-.dl h2{font-size:clamp(56px,10vw,150px);line-height:.9}
-.dl p{max-width:56ch;margin:24px auto 34px;font-size:19px}
-.dl .btn{font-size:clamp(24px,3.4vw,40px);padding:24px 64px;background:#000;color:#fff;box-shadow:8px 8px 0 var(--c)}
-.dl .btn:hover{background:var(--c);color:#000;box-shadow:8px 8px 0 #000}
-.dl small{display:block;margin-top:18px;font:13px var(--code)}
+.foot{margin-top:clamp(110px,16vh,180px);border-top:1px solid var(--hair);padding:56px var(--pad) 48px;max-width:1440px;margin-left:auto;margin-right:auto}
+.foot h2{font-size:clamp(64px,10vw,150px);letter-spacing:-.045em}
+.foot .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 56px;margin-top:40px}
+.foot .say{font-size:19px;color:var(--ink2);max-width:34ch}
+.foot ul{list-style:none;font-size:17px}
+.foot li{padding:8px 0;border-bottom:1px solid var(--hair)}
+.foot li span{display:inline-block;width:110px;color:var(--ghost);font-size:14px}
+.foot small{display:block;margin-top:48px;color:var(--ghost);font-size:13px;max-width:80ch;line-height:1.6}
+@media (max-width:760px){.foot .cols{grid-template-columns:1fr}}
 </style>
-<section class="dl" id="download">
-  <div>
-    <div id="dlword"></div>
-    <h2>one zip. one double-click.</h2>
-    <p>Unzip, double-click START.exe, build. When you are done, press <b>Export for LEHO</b> and hand in the clean game. Want to look first? <a href="demo/">Try it in the browser</a>, nothing to install.</p>
-    <a class="btn fill" href="PacManPD1.zip" data-dl download>Download PacManPD1.zip</a>
-    <small>Windows · needs the free .NET 8 SDK · about 350 KB</small>
+<footer class="foot">
+  <h2>made by ocean.</h2>
+  <div class="cols">
+    <p class="say">Stuck, found a bug, or want to say it saved you? Write to me.</p>
+    <ul>
+      <li><span>email</span><a href="mailto:ocean.nadir@gmail.com">ocean.nadir@gmail.com</a></li>
+      <li><span>phone</span><a href="tel:+32451015393">+32 451 01 53 93</a></li>
+      <li><span>instagram</span><a href="https://www.instagram.com/nadirocean/" rel="noopener">@nadirocean</a></li>
+    </ul>
   </div>
-</section>
-
-<style>
-.foot{padding:60px 0 80px;font-size:15px}
-.foot .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:30px}
-.foot h3{font-size:28px;margin-bottom:8px}
-.foot a{text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--c)}
-.foot p{margin-top:6px}
-.foot .muted{color:var(--mid);font-size:13px;margin-top:30px}
-</style>
-<footer class="foot wrap">
-  <div id="madeby"></div>
-  <div class="grid">
-    <div><h3>contact</h3><p>Made by Ocean. Stuck, found a bug, or want to say it saved you? Write to me.</p></div>
-    <div><p><a href="mailto:ocean.nadir@gmail.com">ocean.nadir@gmail.com</a></p><p><a href="tel:+32451015393">+32 451 01 53 93</a></p><p><a href="https://www.instagram.com/nadirocean/" rel="noopener">instagram @nadirocean</a></p></div>
-  </div>
-  <p class="muted">Not an official Howest project. Built on the Platform Development 1 materials from Leho, with MonoGame. The exam still asks you to explain and change your project yourself, so read the code.</p>
+  <small>Not an official Howest project. Built on the Platform Development 1 materials from LEHO, with MonoGame. The exam still asks you to explain and change your project yourself, so read the code.</small>
 </footer>
-
-<style>
-.modal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}
-.modal.on{display:flex}
-.modal .win{width:min(980px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column}
-.modal .bar{background:var(--b)}
-.modal .body{overflow:auto;padding:26px 28px 30px}
-.modal h2{font-size:clamp(34px,4vw,52px);line-height:1}
-.modal .close{border:var(--line);background:#fff;border-radius:999px;padding:2px 10px;font:12px var(--code);cursor:pointer}
-.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px;margin-top:22px}
-.step{border:var(--line);border-radius:12px;overflow:hidden;background:#fff;opacity:0;transform:translateY(14px);animation:in .45s forwards}
-.step svg{display:block;width:100%;height:auto;border-bottom:var(--line);background:var(--soft)}
-.step div{padding:12px 14px 16px}
-.step b{display:block;font:400 24px var(--serif);margin-bottom:4px}
-.step code{font:13px var(--code);background:var(--soft);padding:1px 4px;border-radius:4px;word-break:break-all}
-@keyframes in{to{opacity:1;transform:none}}
-</style>
-<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
-  <div class="win"><div class="bar"><i></i><i></i><i></i><span>how_to_start.txt</span><button class="close" id="mclose">close</button></div>
-    <div class="body">
-      <h2 id="mtitle">your download started. now this.</h2>
-      <p style="margin-top:10px;max-width:62ch">A few steps, once. If the download did not start, <a href="PacManPD1.zip" download>click here</a>.</p>
-      <div class="steps" id="steps"></div>
-      <p style="margin-top:22px" class="muted">The dashboard works right away. To build and play the real game you need the free <a href="https://dotnet.microsoft.com/download/dotnet/8.0" rel="noopener">.NET 8 SDK</a> (Visual Studio 2022 with the .NET workload already has it). The MonoGame tools install themselves on the first build; you need internet that time. Something broken? Send <code>.engine_room\dashboard\server_log.txt</code> to ocean.nadir@gmail.com.</p>
-    </div>
-  </div>
-</div>
 
 <script>
 {
-const PALETTE = {"*": ["#ff321f", "#ff551f", "#ff7b1f", "#ff9e1f", "#ffc01f", "#ffe51f", "#1ceb2f", "#1ceb6f", "#1cebbc", "#1fedff", "#1fc0ff", "#247af2", "#2458f2", "#7b24f2", "#ff1fef", "#ff1fa6", "#ff1f7a", "#ff1f31"]};
-const SHOTS = {"home": "img/home.jpg", "build": "img/build.jpg", "classes": "img/ghost.jpg", "hud": "img/hud.jpg", "mirror": "img/play.jpg", "code": "img/code.jpg", "architecture": "img/arch.jpg", "learn": "img/learn.jpg", "exam": "img/exam.jpg"};
-const $ = s => document.querySelector(s);
+const $ = s => document.querySelector(s), root = document.documentElement;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const shuffle = l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
-const hue = h => { const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; let x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (x * 60 + 360) % 360; };
-function repaint(own) {
-  const order = shuffle(own || []).concat(shuffle(PALETTE["*"]));
-  const picks = [];
-  order.forEach(c => { if (picks.length < 5 && picks.every(p => { const d = Math.abs(hue(p) - hue(c)); return Math.min(d, 360 - d) > 30; })) picks.push(c); });
-  ["--a", "--b", "--c", "--d", "--e"].forEach((v, i) => document.documentElement.style.setProperty(v, picks[i]));
-}
-repaint(["#ffe51f"]);
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-
-function lowres(text, o) {
-  o = Object.assign({ height: 120, stretch: 1.8, pixel: .22, color: "#000", font: "Arial", weight: "700" }, o);
-  const s = document.createElement("canvas"), sc = s.getContext("2d"), px = Math.max(6, Math.round(o.height * o.pixel)), f = `${o.weight} ${px}px ${o.font}`;
-  sc.font = f; const w = Math.ceil(sc.measureText(text).width) + 2; s.width = w; s.height = Math.ceil(px * 1.25);
-  sc.font = f; sc.fillStyle = o.color; sc.textBaseline = "middle"; sc.fillText(text, 1, s.height / 2 + .5);
-  const b = document.createElement("canvas"); b.width = Math.round(w * (o.height / s.height) * o.stretch); b.height = o.height;
-  const bc = b.getContext("2d"); bc.imageSmoothingEnabled = false; bc.drawImage(s, 0, 0, b.width, b.height);
-  b.className = "lowres"; b.setAttribute("role", "img"); b.setAttribute("aria-label", text); return b;
-}
-$("#noworries").appendChild(lowres("no worries.", { height: 110, stretch: 2, color: css("--c"), pixel: .2 }));
-{ const Q = "january 3rd, 23:59."; if (reduce) $("#qt").textContent = Q; else { let i = 0; setTimeout(function ty() { $("#qt").textContent = Q.slice(0, ++i); if (i < Q.length) setTimeout(ty, 70 + Math.random() * 60); }, 600); } }
-$("#dlword").appendChild(lowres("download.", { height: 90, stretch: 2.2, color: "#000", pixel: .24 }));
-$("#madeby").appendChild(lowres("made by ocean.", { height: 56, stretch: 2, color: css("--a"), pixel: .26 }));
-
-const clock = () => { const d = new Date(); $("#clock").textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, "0")).join(":"); };
-clock(); setInterval(clock, 1000);
 
 const FEATURES = [
-  ["home", "A dashboard, not a manual.", "Double-click START.exe and everything opens here: what you need to pass PD1, your game, its code, the lessons and the quiz. It opens your project in Visual Studio for you."],
-  ["build", "Blocks like Scratch, written in C#.", "When the player touches a pellet, every 10 seconds, when space is pressed: you decide what happens, with loops, waits, ifs and your own variables. Your game is rewritten instantly as clean C#."],
-  ["classes", "Real classes, not just presets.", "Fields, properties with get and set logic, constructors, methods, virtual and override, protection levels. Write a ghost's brain and its movement with blocks."],
-  ["hud", "Drag your HUD into place.", "Score, high score, time and your own values. Move them on the real window, show a message from any block, change the start screen. The code follows."],
-  ["mirror", "Play it right away.", "A browser mirror of your game restarts on every change, with no compiling. It shows which events run, the variables and every object, live."],
-  ["code", "Every line explains itself.", "Every .cs file with an explanation next to each part: what it does, why it is there and which C# idea it uses."],
-  ["architecture", "See how it all connects.", "A live map of your classes: who makes whom, who calls what, which data goes where, read from your .cs files."],
-  ["learn", "A C# masterclass of the whole course.", "45 lessons from zero with drawings, and 40 exercises that compile and test your code. Every lesson points at the line in your own game that uses it."],
-  ["exam", "The theory quiz, solved.", "All 175 questions of the PD1 question bank with the answer and a short why. Mock exams, write-the-code cards and your mistakes to practise again."]
+  ["home", "read me", "A dashboard, not a manual.", "Double-click START.exe and everything opens here: what you need to pass PD1, your game, its code, the lessons and the quiz. It opens your project in Visual Studio for you."],
+  ["event", "blocks", "Blocks like Scratch, written in C#.", "When the player touches a pellet, every 10 seconds, when space is pressed: you decide what happens, with loops, waits, ifs and your own variables. Your game is rewritten as clean C# right away."],
+  ["ghost", "classes", "Real classes, not presets.", "Fields, properties with get and set, constructors, methods, virtual and override, access levels. Write a ghost's brain and its movement with blocks."],
+  ["levels", "levels", "Levels, each with its own map.", "Paint a maze per level and set how fast the player and the ghosts are. Eat every pellet and the next level starts. In C#, each level is its own class."],
+  ["play", "play", "Play it right away.", "A browser mirror of your game restarts on every change, with no compiling. It shows which events run, the variables and every object, live."],
+  ["code", "the code", "Every line explains itself.", "Every .cs file with an explanation next to each part: what it does, why it is there and which C# idea it uses."],
+  ["arch", "architecture", "See how it all connects.", "A live map of your classes: who makes whom, who calls what and which data goes where, read from your .cs files."],
+  ["learn", "learn c#", "The whole course, from zero.", "45 lessons with drawings and 40 exercises that compile and test your code. Every lesson points at the line in your own game that uses it."],
+  ["exam", "exam quiz", "The theory quiz, practised.", "All 175 questions of the PD1 question bank, with the answer and a short why. Mock exams, write-the-code cards and your mistakes to practise again."]
 ];
-const feat = $("#feat"), screens = $("#screens");
-FEATURES.forEach(([k, t, p], i) => {
-  feat.insertAdjacentHTML("beforeend", `<li data-i="${i}"><b>${t}</b><p>${p}</p><img src="${SHOTS[k]}" alt="" loading="lazy" style="display:none"></li>`);
-  screens.insertAdjacentHTML("beforeend", `<div class="win" data-i="${i}"><div class="bar" style="background:var(${["--a", "--b", "--c", "--d", "--e"][i % 5]})"><i></i><i></i><i></i><span>pacman pd1. / ${k}</span></div><img src="${SHOTS[k]}" alt="${t}"></div>`);
-});
-document.querySelector("#inside").style.setProperty("--n", FEATURES.length);
+const img = (k, alt) => `<img class="lt" src="img/${k}-light.jpg" alt="${alt}" loading="lazy" width="1440" height="900"><img class="dk" src="img/${k}-dark.jpg" alt="" loading="lazy" width="1440" height="900">`;
+$("#feat").innerHTML = FEATURES.map(([k, w, t, p], i) => `<li data-i="${i}"><button data-go="${i}">${w}</button><p><span><b style="color:var(--ink);font-weight:500">${t}</b> ${p}</span></p></li>`).join("");
+$("#screens").innerHTML = FEATURES.map(([k, w, t], i) => `<figure data-i="${i}">${img(k, t)}</figure>`).join("");
+$("#mob").innerHTML = FEATURES.map(([k, w, t, p]) => `<article><h3>${w}</h3><p><b style="color:var(--ink);font-weight:500">${t}</b> ${p}</p>${img(k, t)}</article>`).join("");
+$("#inside").style.setProperty("--n", FEATURES.length);
+
+const DAYS = [
+  ["Learn C#.", ["45 short lessons from zero: variables, methods, if, loops, lists, classes, inheritance, abstract, polymorphism, LINQ, files.", "Drawings for every idea, and every lesson points at the line in your own game that uses it.", "40 exercises that compile your code and test it."]],
+  ["Build your game.", ["Blocks like Scratch, but they write C#: events, loops with waits, conditions, your own variables.", "Your own classes: fields, properties, constructors, methods, virtual and override.", "Ghost brains, levels, the HUD and the start screen. The mirror plays every change right away."]],
+  ["Own the code.", ["Every .cs file explained part by part, and a live map of which class sends what to which.", "The PD1 question bank as a quiz: mock exams, write-the-code cards, your mistakes again.", "Change things by hand in Visual Studio. The dashboard keeps every version."]]
+];
+$("#daylist").innerHTML = DAYS.map(([t, l], i) => `<div class="day"><div class="n">${i + 1}</div><h3>${t}</h3><ul>${l.map(x => `<li>${x}</li>`).join("")}</ul></div>`).join("");
 
 const REQS = [
-  ["MonoGame C#", "class Game1 : Game"], ["At least 5 classes of your own", "Player, Pellet, Ghost, Maze, Hud..."],
+  ["MonoGame C#", "class Game1 : Game"], ["At least 5 classes of your own", "Player, Pellet, Ghost, Maze, Hud"],
   ["Inheritance from an abstract class GameObject", "abstract class GameObject"], ["A StartScreen with the keys explained", "StartScreen.Draw()"],
   ["A playable PlayScreen", "PlayScreen.Update()"], ["A GameOverScreen with a top 10 high score list", "HighscoreList.Add()"],
   ["1 Player", "class Player : GameObject"], ["At least 3 kinds of enemies with different behaviour", "override ChooseDirection()"],
   ["A List or another collection", "List<Pellet> _pellets"], ["A HUD with timer, score and high score", "DrawHud()"],
   ["Audio", "GameSettings.EatSound.Play()"], ["File I/O: the high scores in a .txt file", "File.WriteAllLines()"]
 ];
-$("#reqs").innerHTML = REQS.map(([t, c]) => `<div class="item"><span class="tick">✓</span><div>${t}<br><code>${c}</code></div></div>`).join("");
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+$("#reqs").innerHTML = REQS.map(([t, c]) => `<li><i>✓</i><span>${t}</span><code>${esc(c)}</code></li>`).join("");
+$("#reqn").textContent = REQS.length;
 
-const words = $("#rampLines").textContent.trim().split(/\s+/);
-$("#rampLines").innerHTML = $("#rampLines").innerHTML.split(/(<em>.*?<\/em>|\s+)/).filter(Boolean).map(t => /^\s+$/.test(t) ? " " : `<span>${t}</span>`).join("");
+const STEPS = [
+  ["The zip lands in Downloads.", "It is called <code>PacManPD1.zip</code>. Do not run things from inside it: Windows only shows a preview."],
+  ["Right-click, Extract All.", "Choose a folder with no spaces in its name, for example <code>C:\\DAE\\PD1</code>."],
+  ["Open PacManPD1, double-click START.exe.", "That is the only thing there. <code>.engine_room</code> holds the game project and the dashboard."],
+  ["Blue warning? More info, Run anyway.", "START.exe is homemade and not signed by a company, so Windows does not know it yet. Once is enough."],
+  ["The dashboard opens.", "Read me tells you what you need to pass PD1. Play the game builds the real game. To stop, Turn off, top right."],
+  ["Done? Export for LEHO.", "You get a clean zip with the .sln and your game, no dashboard, named <code>1DAExx_PD1Game_FINAL_name_firstname</code>. That is what you hand in."]
+];
+$("#steps").innerHTML = STEPS.map(([t, p]) => `<li><div><b>${t}</b><span>${p}</span></div></li>`).join("");
 
-const progress = el => { const r = el.getBoundingClientRect(); return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight))); };
-let lastFeat = -1;
+/* the deadline */
+{ const d = Math.ceil((new Date("2027-01-03T23:59:00+01:00") - new Date()) / 864e5);
+  if (d > 0) { $("#days-left").textContent = d; $("#days-text").textContent = (d === 1 ? "day" : "days") + " until the FINAL hand-in on LEHO, January 3rd, 23:59."; }
+  else { $("#days-left").textContent = "0"; $("#days-text").textContent = "The FINAL hand-in was January 3rd. Still useful for the exam."; } }
+
+/* clock and theme */
+const clock = () => { const n = new Date(); $("#clock").textContent = [n.getHours(), n.getMinutes(), n.getSeconds()].map(x => String(x).padStart(2, "0")).join(":"); };
+clock(); setInterval(clock, 1000);
+const setTheme = t => { root.setAttribute("data-theme", t); $("#theme").textContent = t === "dark" ? "light" : "dark"; try { localStorage.setItem("pm_theme", JSON.stringify(t)); } catch (e) {} };
+setTheme(root.getAttribute("data-theme") || "light");
+$("#theme").onclick = () => setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+
+/* what's inside follows the scroll */
+const ins = $("#inside"); let cur = -1;
+const setFeat = i => { if (i === cur) return; cur = i;
+  document.querySelectorAll("#feat li").forEach((l, j) => l.classList.toggle("on", j === i));
+  document.querySelectorAll("#screens figure").forEach((f, j) => f.classList.toggle("on", j === i)); };
+$("#feat").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return;
+  const i = +b.dataset.go, r = ins.getBoundingClientRect(), span = ins.offsetHeight - innerHeight;
+  scrollTo({ top: scrollY + r.top + span * (i + .5) / FEATURES.length, behavior: reduce ? "auto" : "smooth" }); });
 function frame() {
-  const spans = document.querySelectorAll("#rampLines span"), rr = $("#ramp").getBoundingClientRect();
-  const rp = Math.min(1, Math.max(0, (innerHeight * .85 - rr.top) / (rr.height * .8)));
-  spans.forEach((s, i) => s.classList.toggle("on", reduce || i / spans.length < rp));
-  const ins = $("#inside"), ip = progress(ins), fi = Math.min(FEATURES.length - 1, Math.floor(ip * FEATURES.length));
-  if (fi !== lastFeat) {
-    lastFeat = fi;
-    document.querySelectorAll("#feat li").forEach((l, i) => l.classList.toggle("on", i === fi));
-    document.querySelectorAll("#screens .win").forEach((w, i) => w.classList.toggle("on", i === fi));
-  }
-  $("#days").style.setProperty("--p", progress($("#days")).toFixed(4));
-  document.querySelectorAll(".req .item").forEach((it, i) => { const r = it.getBoundingClientRect(); if (r.top < innerHeight * .9) it.classList.add("on"); });
+  const r = ins.getBoundingClientRect(), p = Math.min(.999, Math.max(0, -r.top / Math.max(1, ins.offsetHeight - innerHeight)));
+  setFeat(Math.floor(p * FEATURES.length));
+  document.querySelectorAll(".day").forEach(d => d.classList.toggle("on", d.getBoundingClientRect().top < innerHeight * .7));
+  document.querySelectorAll(".reqs li").forEach(li => { if (reduce || li.getBoundingClientRect().top < innerHeight * .92) li.classList.add("on"); });
   requestAnimationFrame(frame);
 }
-frame();
-
-const ICON = (inner, label) => `<svg viewBox="0 0 300 150" role="img" aria-label="${label}">${inner}</svg>`;
-const STEPS = [
-  [ICON(`<rect x="95" y="25" width="110" height="100" rx="8" fill="#fff" stroke="#000" stroke-width="2"/><rect x="95" y="25" width="110" height="24" rx="8" fill="${css("--a")}" stroke="#000" stroke-width="2"/><text x="150" y="95" text-anchor="middle" font-family="Courier New" font-size="15">.zip</text><path d="M150 0 v18 m-8 -8 l8 8 l8 -8" stroke="#000" stroke-width="3" fill="none"/>`, "a zip file"), "1. The zip lands in Downloads.", "It is called <code>PacManPD1.zip</code>. Do not double-click it and run things from inside: Windows only shows you a preview."],
-  [ICON(`<rect x="40" y="35" width="90" height="80" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="85" y="82" text-anchor="middle" font-family="Courier New" font-size="14">.zip</text><path d="M140 75 h40" stroke="#000" stroke-width="3"/><path d="M172 67 l10 8 l-10 8" fill="none" stroke="#000" stroke-width="3"/><path d="M195 45 h30 l8 10 h40 v60 h-78 z" fill="${css("--d")}" stroke="#000" stroke-width="2"/><rect x="40" y="122" width="120" height="22" rx="4" fill="#fff" stroke="#000"/><text x="100" y="138" text-anchor="middle" font-family="Arial" font-size="12">Extract All...</text>`, "extract all"), "2. Right-click, Extract All.", "Choose a folder with no spaces in its name, for example <code>C:\\DAE\\PD1</code>."],
-  [ICON(`<path d="M60 40 h40 l10 12 h130 v70 h-180 z" fill="${css("--d")}" stroke="#000" stroke-width="2"/><text x="150" y="98" text-anchor="middle" font-family="Courier New" font-size="15">PacManPD1</text><rect x="120" y="108" width="60" height="18" rx="3" fill="#fff" stroke="#000"/><text x="150" y="121" text-anchor="middle" font-family="Courier New" font-size="10">START.exe</text>`, "the PacManPD1 folder"), "3. Open PacManPD1, double-click START.exe.", "That is the only thing there. <code>.engine_room</code> holds the game project and the dashboard."],
-  [ICON(`<rect x="20" y="15" width="260" height="120" fill="#1f5fae" stroke="#000" stroke-width="2"/><text x="35" y="45" fill="#fff" font-family="Arial" font-size="16">Windows protected your PC</text><text x="35" y="70" fill="#cfe0ff" font-family="Arial" font-size="11" text-decoration="underline">More info</text><rect x="190" y="100" width="76" height="24" fill="none" stroke="#fff"/><text x="228" y="116" text-anchor="middle" fill="#fff" font-family="Arial" font-size="11">Run anyway</text><circle cx="62" cy="66" r="13" fill="none" stroke="${css("--c")}" stroke-width="3"/><circle cx="228" cy="112" r="20" fill="none" stroke="${css("--c")}" stroke-width="3"/>`, "the Windows warning"), "4. Blue warning? More info, Run anyway.", "START.exe is homemade and not signed by a company, so Windows does not know it yet. Once is enough."],
-  [ICON(`<rect x="30" y="18" width="240" height="114" rx="8" fill="#fff" stroke="#000" stroke-width="2"/><rect x="30" y="18" width="240" height="20" rx="8" fill="${css("--b")}" stroke="#000" stroke-width="2"/><text x="150" y="80" text-anchor="middle" font-family="Times New Roman" font-size="30">pacman pd1.</text><text x="150" y="108" text-anchor="middle" font-family="Arial" font-size="12">start with read me</text>`, "the dashboard"), "5. The dashboard opens.", "Read me tells you what you need to pass PD1. Then Learn C#, Build, the code, the quiz. <b>Play the game</b> builds the real game (it needs the .NET 8 SDK). To stop it, Turn off, top right."],
-  [ICON(`<rect x="70" y="30" width="160" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/><text x="150" y="62" text-anchor="middle" font-family="Arial" font-size="13">Export for LEHO</text><rect x="110" y="78" width="80" height="22" rx="11" fill="${css("--e")}" stroke="#000"/><text x="150" y="93" text-anchor="middle" font-family="Arial" font-size="9">.zip</text>`, "export for LEHO"), "6. Done? Export for LEHO.", "Top right. You get a clean zip with the .sln and your game, no dashboard, named <code>1DAExx_PD1Game_FINAL_name_firstname</code>. That is what you hand in."]
-];
-$("#steps").innerHTML = STEPS.map(([svg, t, p], i) => `<div class="step" style="animation-delay:${i * 120}ms">${svg}<div><b>${t}</b>${p}</div></div>`).join("");
-const modal = $("#modal");
-document.querySelectorAll("[data-dl]").forEach(a => a.addEventListener("click", e => {
-  if (a.getAttribute("href") === "#download") return;
-  setTimeout(() => { modal.classList.add("on"); $("#mclose").focus(); }, 300);
-}));
-$("#mclose").onclick = () => modal.classList.remove("on");
-modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("on"); });
-addEventListener("keydown", e => { if (e.key === "Escape") modal.classList.remove("on"); });
+setFeat(0); frame();
 }
 </script>
 </body>

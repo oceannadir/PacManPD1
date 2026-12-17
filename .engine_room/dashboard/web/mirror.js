@@ -29,37 +29,49 @@ function mrLog(text) { MR.log.unshift({ t: MR.g ? MR.g.time : 0, text }); MR.log
 /* ------------------------------------------------------------ build the game from the project (= PlayScreen.Initialize) */
 function mrBuild(project) {
   const p = GEN.upgradeProject(JSON.parse(JSON.stringify(project)));
-  const rows = p.map.rows, H = rows.length, W = Math.max(...rows.map(r => r.length));
+  const g = { statics: {}, p, objs: [], score: 0, time: 0, vars: {}, scripts: [], over: null, touching: {}, wasTrue: {}, spawnQueue: [], frame: 0, levelIndex: 0 };
+  p.variables.forEach(v => g.vars[v.name] = mrInitial(v.type, v.start));
+  MR.fired = {}; MR.flash = {}; MR.log = []; MR.csWarned = false;
+  MR.g = g;
+  mrLoadLevel(g, 0);
+  if (p.startSound) mrSound(p.startSound);
+  p.events.filter(e => e.trigger.type === "start").forEach(e => mrStartEvent(e, {}));
+  return g;
+}
+
+/* ------------------------------------------------------------ one level (= PlayScreen.LoadLevel): score, time and variables stay */
+function mrLoadLevel(g, index) {
+  const p = g.p, level = GEN.levelsOf(p)[index];
+  g.levelIndex = index;
+  const rows = level.rows, H = rows.length, W = Math.max(...rows.map(r => r.length));
   const cells = [], spawns = {};
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = rows[y][x] ?? "#", l = p.map.legend[ch] || { ground: "wall" };
     cells.push(l.ground);
     if (l.spawn) (spawns[l.spawn] = spawns[l.spawn] || []).push([x, y]);
   }
-  const g = { statics: {}, p, W, H, cells, objs: [], score: 0, time: 0, vars: {}, scripts: [], over: null, touching: {}, wasTrue: {}, spawnQueue: [], frame: 0 };
+  Object.assign(g, { W, H, cells, objs: [], touching: {}, spawnQueue: [] });
   let door = null;
   for (let i = 0; i < cells.length; i++) if (cells[i] === "door") door = [i % W, Math.floor(i / W)];
   g.door = door || [0, 0];
   const pl = p.objects.find(o => o.kind === "player");
-  const make = (o, cell) => {
+  const make = (o, cell, factor) => {
     const scale = Number(o.scale) || 1;
     const ob = { o, name: o.name, kind: o.kind, x: cell[0] * CELL, y: cell[1] * CELL, w: CELL * scale, h: CELL * scale, active: true,
-      start: cell.slice(), cur: cell.slice(), target: cell.slice(), dir: [0, 0], wanted: [0, 0], speed: Number(o.speed) || 0,
+      start: cell.slice(), cur: cell.slice(), target: cell.slice(), dir: [0, 0], wanted: [0, 0], speed: (Number(o.speed) || 0) * factor,
       first: Number(o.sprite) || 0, anim: 0, animCount: 0, scared: 0, release: Number(o.releaseDelay) || 0, inHouse: true, uid: Math.random() };
     if (o.kind === "enemy") ob.first = Number(o.sprite);
     mrInitObject(g, ob);
     return ob;
   };
-  if (pl && spawns[pl.name]) g.player = make(pl, spawns[pl.name][0]);
-  else if (pl) g.player = make(pl, [1, 1]);
-  p.objects.filter(o => o.kind === "pickup").forEach(o => (spawns[o.name] || []).forEach(c => g.objs.push(make(o, c))));
-  p.objects.filter(o => o.kind === "enemy").forEach(o => (spawns[o.name] || []).forEach(c => g.objs.push(make(o, c))));
-  p.variables.forEach(v => g.vars[v.name] = mrInitial(v.type, v.start));
-  MR.fired = {}; MR.flash = {}; MR.log = []; MR.csWarned = false;
-  MR.g = g;
-  if (p.startSound) mrSound(p.startSound);
-  p.events.filter(e => e.trigger.type === "start").forEach(e => mrStartEvent(e, {}));
-  return g;
+  if (pl) g.player = make(pl, spawns[pl.name] ? spawns[pl.name][0] : [1, 1], level.playerSpeed / 100);
+  p.objects.filter(o => o.kind === "pickup").forEach(o => (spawns[o.name] || []).forEach(c => g.objs.push(make(o, c, 1))));
+  p.objects.filter(o => o.kind === "enemy").forEach(o => (spawns[o.name] || []).forEach(c => g.objs.push(make(o, c, level.ghostSpeed / 100))));
+  if (GEN.levelsOf(p).length > 1) { g.hud = { text: level.name.toUpperCase(), left: 2 }; mrLog("Level " + (index + 1) + ": " + level.name); }
+}
+function mrNextLevel(g) {
+  if (g.levelIndex + 1 >= GEN.levelsOf(g.p).length) { mrEnd(g, true); return; }
+  mrLoadLevel(g, g.levelIndex + 1);
 }
 
 /* ------------------------------------------------------------ your own C# in the classes (fields, properties, methods) */
@@ -255,6 +267,7 @@ function mrVal(g, n, ctx) {
       if (n.var === "score") return g.score;
       if (n.var === "time") return g.time;
       if (n.var === "highscore") return store.get("mrBest", 0);
+      if (n.var === "levelNumber") return g.levelIndex + 1;
       if (String(n.var).startsWith("set:")) { const k = (S.gen && S.gen.constants || []).find(c => c.name === n.var.slice(4)); return k ? parseFloat(k.value) : 0; }
       return g.vars[n.var] || 0;
     case "math": {
@@ -372,6 +385,7 @@ function* mrRun(g, list, ctx) {
       case "sound": mrSound(n.sound); break;
       case "remove": mrEach(g, n, ctx, o => { if (o !== g.player) o.active = false; }); break;
       case "gameOver": mrEnd(g, !!n.won); return;
+      case "nextLevel": mrNextLevel(g); return "stop";
       case "size": { const f = mrVal(g, n.factor, ctx); mrEach(g, n, ctx, o => { o.w *= f; o.h *= f; }); break; }
       case "speed": { const v = mrVal(g, n.value, ctx); mrEach(g, n, ctx, o => { o.speed = n.op === "set" ? v : o.speed * v; }); break; }
       case "scare": { const s = mrVal(g, n.seconds, ctx); mrEach(g, n, ctx, o => { if (o.kind === "enemy") o.scared = s; }); break; }
@@ -543,7 +557,7 @@ function mrDraw(g, cv) {
   const W = g.W;
   p.hud.forEach((h, i) => {
     const hx = (h.x ?? W + 0.5) * CELL, hy = (h.y ?? 1 + 3 * i) * CELL;
-    let val = h.value === "score" ? g.score : h.value === "highscore" ? Math.max(g.score, store.get("mrBest", 0)) : h.value === "time" ? new Date(g.time * 1000).toISOString().slice(14, 19) : h.value.startsWith("var:") ? (g.vars[h.value.slice(4)] ?? 0) : h.value.startsWith("pl:") ? mrGet(g, g.player, h.value.slice(3), {}) : "";
+    let val = h.value === "score" ? g.score : h.value === "highscore" ? Math.max(g.score, store.get("mrBest", 0)) : h.value === "time" ? new Date(g.time * 1000).toISOString().slice(14, 19) : h.value === "level" ? g.levelIndex + 1 : h.value.startsWith("var:") ? (g.vars[h.value.slice(4)] ?? 0) : h.value.startsWith("pl:") ? mrGet(g, g.player, h.value.slice(3), {}) : "";
     if (typeof val === "number" && !Number.isInteger(val)) val = Math.round(val * 100) / 100;
     ctx.fillStyle = mrColor(h.color || "Yellow"); ctx.fillText(h.label, hx, hy);
     ctx.fillStyle = mrColor(h.valueColor || "White"); ctx.fillText(String(val ?? ""), hx, hy + CELL);

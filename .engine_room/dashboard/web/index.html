@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pacman pd1.</title>
 <link rel="icon" href="favicon.png">
+<script>try{var t=JSON.parse(localStorage.getItem("pm_theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,6 +18,7 @@
     <button class="btn" id="vsBtn" title="Opens PacManPD1.sln in Visual Studio">Open in Visual Studio</button>
     <button class="btn" id="exportBtn" title="A clean zip of your game, named the way LEHO wants it">Export for LEHO</button>
     <button class="btn fill" id="playBtn">Play the game</button>
+    <button class="btn themebtn" id="themeBtn" title="Light or dark">dark</button>
     <button class="btn" id="quitBtn" title="Stops the dashboard. Start it again with START.exe.">Turn off</button>
   </header>
   <nav class="icons" id="icons" aria-label="Sections"></nav>

@@ -88,8 +88,9 @@ function renderBuildList() {
     <div class="sidebtn"><button class="addact" id="bNewObj">+ new object</button></div>
     <div class="sidehead">events</div><ul class="rows">${P().events.map(e => item("events:" + e.id, e.name, GEN.describeEvent(P(), e).replace(/\*\*/g, "").replace(/`/g, "").slice(0, 70) + "…", "var(--cobalt)")).join("")}</ul>
     <div class="sidebtn"><button class="addact" id="bNewEv">+ new event</button></div>
+    <div class="sidehead">levels</div><ul class="rows">${levelList().map((l, i) => item("level:" + i, (i + 1) + ". " + (l.name || "Level " + (i + 1)), levelSummary(i), "var(--orange)")).join("")}</ul>
+    <div class="sidebtn"><button class="addact" id="bNewLevel">+ add level</button></div>
     <div class="sidehead">world</div><ul class="rows">
-      ${item("map", "map", P().map.rows[0].length + " × " + P().map.rows.length + " cells", "var(--orange)")}
       ${item("hud", "hud", P().hud.map(h => h.label).join(", "))}
       ${item("variables", "variables", P().variables.length ? P().variables.map(v => v.name).join(", ") : "lives, keys... your own numbers")}
       ${item("start", "start screen", P().title)}
@@ -97,6 +98,7 @@ function renderBuildList() {
       ${item("settings", "settings", "high scores, debug key")}
       ${item("all", "all generated code", (S.gen ? S.gen.files.length : 0) + " files")}
     </ul>`;
+  $("#bNewLevel").onclick = addLevel;
   $$("#bList [data-sel]").forEach(b => b.onclick = () => { ED.sel = b.dataset.sel; store.set("bsel", ED.sel); renderBuildList(); renderBuildMain(); });
   $("#bNewObj").onclick = e => newObjectMenu(e.target);
   $("#bNewEv").onclick = () => newEvent();
@@ -109,7 +111,8 @@ function renderBuildMain() {
   if (kind === "base" && P().objects.some(o => o.kind === "enemy")) return editBase(el);
   if (kind === "code") { const [, cls, what, mid] = ED.sel.split(":"); if (cls === enemyBase() || objOf(cls)) return editCode(el, cls, what, mid); }
   if (kind === "events" && P().events.find(e => e.id === id)) return editEvent(el, P().events.find(e => e.id === id));
-  if (kind === "map") return editMap(el);
+  if (kind === "map") { ED.sel = "level:0"; return editMap(el, 0); }
+  if (kind === "level" && levelList()[Number(id)]) return editMap(el, Number(id));
   if (kind === "hud") return editHud(el);
   if (kind === "variables") return editVariables(el);
   if (kind === "start") return editStart(el);
@@ -209,7 +212,7 @@ function spritePicker(o, key, step) {
 /* ------------------------------------------------------------ objects */
 function editObject(el, o) {
   const letters = Object.keys(P().map.legend).filter(ch => P().map.legend[ch].spawn === o.name);
-  const count = P().map.rows.join("").split("").filter(ch => letters.includes(ch)).length;
+  const count = levelRows(0).join("").split("").filter(ch => letters.includes(ch)).length;
   const step = o.kind === "pickup" ? 1 : 8;
   el.innerHTML = `<div class="objhead">${spriteCanvas(o.texture, o.sprite, 72)}<div><h2>${esc(o.name)}</h2><p class="muted">${esc(KIND_TEXT[o.kind])} · class <code>${esc(o.name)}</code> ${o.kind === "enemy" ? `: <code>${esc(enemyBase())}</code>` : ": <code>GameObject</code>"}</p></div></div>
     ${fieldRow("Name", textIn("name", o.name, 'pattern="[A-Z][A-Za-z0-9]*"'), "The class name. A capital first, only letters and digits.")}
@@ -271,7 +274,7 @@ function setLetter(o, ch) {
   if (legend[ch] && !legend[ch].spawn) { toast(`"${esc(ch)}" already means ${esc(legend[ch].ground)} in the map.`); renderBuildMain(); return; }
   const ground = o.kind === "enemy" ? "house" : "path";
   if (old) {
-    P().map.rows = P().map.rows.map(r => r.split(old).join(ch));
+    eachLevelRows(rows => rows.map(r => r.split(old).join(ch)));
     legend[ch] = { ...legend[old] };
     delete legend[old];
   } else legend[ch] = { ground, spawn: o.name };
@@ -340,42 +343,97 @@ function deleteObject(o) {
   Object.keys(legend).forEach(ch => {
     if (legend[ch].spawn !== o.name) return;
     const repl = legend[ch].ground === "house" ? "H" : " ";
-    P().map.rows = P().map.rows.map(r => r.split(ch).join(repl));
+    eachLevelRows(rows => rows.map(r => r.split(ch).join(repl)));
     delete legend[ch];
   });
   ED.sel = "objects:" + P().objects[0].name;
   changedProject();
 }
 
-/* ------------------------------------------------------------ the map */
+/* ------------------------------------------------------------ the levels (level 1 = P().map.rows, the others have their own rows) */
+function levelList() {
+  if (!P().levels || !P().levels.length) P().levels = [{ name: "Level 1", playerSpeed: 100, ghostSpeed: 100 }];
+  return P().levels;
+}
+function levelRows(i) { return i === 0 || !levelList()[i].rows ? P().map.rows : levelList()[i].rows; }
+function setLevelRows(i, rows) { if (i === 0) P().map.rows = rows; else levelList()[i].rows = rows; }
+// a change for every level's map at once (letters, size)
+function eachLevelRows(fn) { levelList().forEach((l, i) => setLevelRows(i, fn(levelRows(i).slice(), i))); }
+function levelSummary(i) {
+  const l = levelList()[i], parts = [];
+  if (Number(l.playerSpeed || 100) !== 100) parts.push("player " + l.playerSpeed + "%");
+  if (Number(l.ghostSpeed || 100) !== 100) parts.push("ghosts " + l.ghostSpeed + "%");
+  return parts.join(", ") || "normal speed";
+}
+function addLevel() {
+  const list = levelList(), last = list.length - 1;
+  list.push({ name: "Level " + (list.length + 1), rows: levelRows(last).slice(), playerSpeed: Number(list[last].playerSpeed) || 100, ghostSpeed: Number(list[last].ghostSpeed) || 100 });
+  ED.sel = "level:" + (list.length - 1);
+  toast("New level: a copy of the last one. Paint its map and set its speeds.", 3500);
+  changedProject();
+}
+function moveLevel(i, d) {
+  const list = levelList(), j = i + d;
+  if (j < 0 || j >= list.length) return;
+  const ri = levelRows(i).slice(), rj = levelRows(j).slice();
+  [list[i], list[j]] = [list[j], list[i]];
+  setLevelRows(i, rj); setLevelRows(j, ri);
+  if (list[0].rows) delete list[0].rows;
+  ED.sel = "level:" + j;
+  changedProject();
+}
+function deleteLevel(i) {
+  const list = levelList();
+  if (list.length < 2) { toast("The game needs at least one level."); return; }
+  if (!confirm(`Delete ${list[i].name || "level " + (i + 1)} and its map?`)) return;
+  if (i === 0) { P().map.rows = levelRows(1).slice(); delete list[1].rows; }
+  list.splice(i, 1);
+  ED.sel = "level:" + Math.max(0, i - 1);
+  changedProject();
+}
+
 const GROUND_COLOR = { wall: "#111", path: "#fff", house: "#d9d9d9", door: "#ff4f9a" };
-function editMap(el) {
+function editMap(el, li) {
+  li = li || 0;
+  ED.mapLevel = li;
+  const level = levelList()[li], count = levelList().length;
   const legend = P().map.legend;
   const chars = Object.keys(legend);
   ED.brush = ED.brush && legend[ED.brush] ? ED.brush : "#";
-  el.innerHTML = `<h2>map</h2><p class="lead">Click and drag to paint. Every letter is one cell; letters that place an object show the object.</p>
+  el.innerHTML = `<h2>level ${li + 1}${count > 1 ? ` <span class="muted">of ${count}</span>` : ""}</h2><p class="lead">The game starts at level 1. When every pellet is eaten (the block <b>go to the next level</b>), the next level starts: score, time and your variables stay. After the last level you win.</p>
+    ${fieldRow("Name", `<input type="text" class="btn" id="lvName" value="${esc(level.name || "Level " + (li + 1))}" style="width:240px">`, "Shown as a HUD message when the level starts" + (count > 1 ? "." : " (only when there is more than one level)."))}
+    ${fieldRow("Player speed", `<input type="number" class="btn" id="lvPlayer" min="10" max="400" step="5" value="${Number(level.playerSpeed) || 100}" style="width:90px"> %`, "100% = the speed of the player's page. In C#: <code>PlayerSpeedFactor</code>.")}
+    ${fieldRow("Ghost speed", `<input type="number" class="btn" id="lvGhost" min="10" max="400" step="5" value="${Number(level.ghostSpeed) || 100}" style="width:90px"> %`, "Every ghost, on top of its own speed. In C#: <code>GhostSpeedFactor</code>.")}
+    <div class="row" style="margin:6px 0 18px">
+      <button class="btn small" id="lvUp" ${li === 0 ? "disabled" : ""}>↑ earlier</button><button class="btn small" id="lvDown" ${li === count - 1 ? "disabled" : ""}>↓ later</button>
+      <button class="btn small" id="lvCopy">Copy this level</button>
+      ${count > 1 ? `<button class="btn small" id="lvDel">Delete this level</button>` : ""}
+    </div>
+    <h3>The map</h3><p class="muted" style="margin-top:0">Click and drag to paint. Every letter is one cell; letters that place an object show the object.</p>
     <div class="mapwrap"><div class="palette">${chars.map(ch => `<button class="pal" data-brush="${esc(ch)}" aria-pressed="${ch === ED.brush}"><span class="cell" style="background:${GROUND_COLOR[legend[ch].ground]}">${legend[ch].spawn ? spriteCanvas(objOf(legend[ch].spawn)?.texture || "SpriteSheet", objOf(legend[ch].spawn)?.sprite || 0, 24) : ""}</span><code>${ch === " " ? "space" : esc(ch)}</code><span>${esc(legend[ch].spawn ? legend[ch].spawn : legend[ch].ground)}</span></button>`).join("")}</div>
     <canvas id="mapCv" class="mapcv"></canvas></div>
     <div class="row" style="margin-top:12px">
-      <span class="muted">${P().map.rows[0].length} × ${P().map.rows.length}</span>
+      <span class="muted">${levelRows(li)[0].length} × ${levelRows(li).length}</span>
       <button class="btn small" data-size="col+">+ column</button><button class="btn small" data-size="col-">− column</button>
       <button class="btn small" data-size="row+">+ row</button><button class="btn small" data-size="row-">− row</button>
       <button class="btn small" id="mapText">Edit as text</button>
     </div>
-    <h3>What the letters mean</h3>
+    ${count > 1 ? `<p class="muted">Every level has the same size: + / − column and row change all of them.</p>` : ""}
+    <h3>What the letters mean <span class="muted">(the same in every level)</span></h3>
     <table class="legend"><tr><th>letter</th><th>ground</th><th>places</th><th></th></tr>${chars.map(ch => `<tr data-ch="${esc(ch)}"><td><code>${ch === " " ? "space" : esc(ch)}</code></td>
       <td>${sel("lg", legend[ch].ground, [["wall", "wall"], ["path", "path"], ["house", "ghost house"], ["door", "door"]], legend[ch].spawn ? "" : "")}</td>
       <td>${legend[ch].spawn ? esc(legend[ch].spawn) : "—"}</td><td>${!legend[ch].spawn && !["#", " ", "-", "H"].includes(ch) ? `<button class="x" data-ldel="${esc(ch)}">×</button>` : ""}</td></tr>`).join("")}</table>
     <div class="row"><input type="text" maxlength="1" id="newCh" placeholder="letter" style="width:70px" class="btn"> ${sel("newGround", "wall", [["wall", "wall"], ["path", "path"], ["house", "ghost house"], ["door", "door"]], 'id="newGround"')} <button class="btn small" id="addCh">Add a letter</button></div>
-    <p class="muted" style="margin-top:8px">Objects get their letter in their own page (objects, left). The map must have exactly one player letter and a door if there are ghosts.</p>
-    ${codeSection("GameSettings.Maze.cs", null, "The C# it writes")}`;
+    <p class="muted" style="margin-top:8px">Objects get their letter in their own page (objects, left). Every level needs one player letter, and a door if there are ghosts.</p>
+    ${codeSection(`Levels/Level${li + 1}.cs`, null, "This level in C#")}
+    ${codeSection("GameSettings.Maze.cs", null, "The maps and the list of levels")}`;
   drawAllSprites(el);
   drawMap();
   const cv = $("#mapCv");
   const paintAt = ev => {
     const r = cv.getBoundingClientRect(), s = cv.width / r.width, size = ED.mapCell;
     const x = Math.floor((ev.clientX - r.left) * s / size), y = Math.floor((ev.clientY - r.top) * s / size);
-    const rows = P().map.rows;
+    const rows = levelRows(li);
     if (y < 0 || y >= rows.length || x < 0 || x >= rows[y].length || rows[y][x] === ED.brush) return;
     rows[y] = rows[y].slice(0, x) + ED.brush + rows[y].slice(x + 1);
     drawMap();
@@ -383,20 +441,35 @@ function editMap(el) {
   };
   cv.onpointerdown = ev => { cv.setPointerCapture(ev.pointerId); ED.painting = true; paintAt(ev); };
   cv.onpointermove = ev => { if (ED.painting) paintAt(ev); };
-  cv.onpointerup = () => { ED.painting = false; if (ED.mapDirty) { ED.mapDirty = false; changedProject(false); const box = $(".codebox", el); if (box) box.outerHTML = codeBox(fileFor("GameSettings.Maze.cs").content); } };
+  cv.onpointerup = () => { ED.painting = false; if (ED.mapDirty) { ED.mapDirty = false; changedProject(false); const boxes = $$(".codebox", el); const f = fileFor("GameSettings.Maze.cs"); if (boxes.length && f) boxes[boxes.length - 1].outerHTML = codeBox(f.content); } };
   $$("[data-brush]", el).forEach(b => b.onclick = () => { ED.brush = b.dataset.brush; $$("[data-brush]", el).forEach(x => x.setAttribute("aria-pressed", x === b)); });
   $$("[data-size]", el).forEach(b => b.onclick = () => {
-    const rows = P().map.rows, k = b.dataset.size;
-    if (k === "col+") P().map.rows = rows.map(r => r.slice(0, -1) + (r.length ? " " : "") + r.slice(-1));
-    if (k === "col-" && rows[0].length > 5) P().map.rows = rows.map(r => r.slice(0, -2) + r.slice(-1));
-    if (k === "row+") rows.splice(rows.length - 1, 0, rows[0].replace(/./g, (c, i) => i === 0 || i === rows[0].length - 1 ? "#" : " "));
-    if (k === "row-" && rows.length > 5) rows.splice(rows.length - 2, 1);
+    const k = b.dataset.size, rows0 = levelRows(li);
+    if ((k === "col-" && rows0[0].length <= 5) || (k === "row-" && rows0.length <= 5)) return;
+    eachLevelRows(rows => {
+      if (k === "col+") return rows.map(r => r.slice(0, -1) + (r.length ? " " : "") + r.slice(-1));
+      if (k === "col-") return rows.map(r => r.slice(0, -2) + r.slice(-1));
+      if (k === "row+") rows.splice(rows.length - 1, 0, rows[0].replace(/./g, (c, i) => i === 0 || i === rows[0].length - 1 ? "#" : " "));
+      if (k === "row-") rows.splice(rows.length - 2, 1);
+      return rows;
+    });
     changedProject();
   });
+  $("#lvName").onchange = ev => { level.name = ev.target.value.trim() || "Level " + (li + 1); changedProject(); };
+  $("#lvPlayer").onchange = ev => { level.playerSpeed = Math.max(10, Number(ev.target.value) || 100); changedProject(); };
+  $("#lvGhost").onchange = ev => { level.ghostSpeed = Math.max(10, Number(ev.target.value) || 100); changedProject(); };
+  $("#lvUp").onclick = () => moveLevel(li, -1);
+  $("#lvDown").onclick = () => moveLevel(li, 1);
+  $("#lvCopy").onclick = () => {
+    const list = levelList();
+    list.splice(li + 1, 0, { name: (level.name || "Level " + (li + 1)) + " copy", rows: levelRows(li).slice(), playerSpeed: Number(level.playerSpeed) || 100, ghostSpeed: Number(level.ghostSpeed) || 100 });
+    ED.sel = "level:" + (li + 1); changedProject();
+  };
+  if ($("#lvDel")) $("#lvDel").onclick = () => deleteLevel(li);
   $$("tr[data-ch] select", el).forEach(s => s.onchange = ev => { legend[ev.target.closest("tr").dataset.ch].ground = ev.target.value; changedProject(); });
   $$("[data-ldel]", el).forEach(b => b.onclick = () => {
     const ch = b.dataset.ldel;
-    if (P().map.rows.some(r => r.includes(ch))) { toast(`"${esc(ch)}" is still used in the map. Paint it away first.`); return; }
+    if (levelList().some((l, i) => levelRows(i).some(r => r.includes(ch)))) { toast(`"${esc(ch)}" is still used in a map. Paint it away first.`); return; }
     delete legend[ch]; changedProject();
   });
   $("#addCh").onclick = () => {
@@ -405,18 +478,18 @@ function editMap(el) {
     legend[ch] = { ground: $("#newGround").value }; ED.brush = ch; changedProject();
   };
   $("#mapText").onclick = () => {
-    const text = prompt("The map as text (one row per line). Every row must be equally long.", P().map.rows.join("\n"));
+    const text = prompt("The map as text (one row per line). Every row must be equally long.", levelRows(li).join("\n"));
     if (text === null) return;
     const rows = text.replace(/\r/g, "").split("\n").filter(r => r.length);
     if (rows.length < 3) { toast("That is too small for a map."); return; }
-    P().map.rows = rows; changedProject();
+    setLevelRows(li, rows); changedProject();
   };
   wireCodeLinks(el);
 }
 
 function drawMap() {
   const cv = $("#mapCv"); if (!cv) return;
-  const rows = P().map.rows, legend = P().map.legend;
+  const rows = levelRows(ED.mapLevel || 0), legend = P().map.legend;
   const w = Math.max(...rows.map(r => r.length)), h = rows.length;
   const size = Math.max(8, Math.min(26, Math.floor(820 / w)));
   ED.mapCell = size;
@@ -451,7 +524,7 @@ const XNA_COLORS = ["Yellow", "White", "Red", "Cyan", "Orange", "Pink", "LimeGre
 function editHud(el) {
   const pl = P().objects.find(o => o.kind === "player");
   const plMembers = ((pl.cls && pl.cls.members) || []).filter(m => m.kind !== "method");
-  const values = [["score", "the score"], ["highscore", "the best score"], ["time", "the time played"], ...P().variables.map(v => ["var:" + v.name, "variable " + v.name]), ...plMembers.map(m => ["pl:" + m.name, `${pl.name}.${m.name}${m.access !== "public" ? " (" + m.access + "!)" : ""}`]), ["text", "nothing (only the label)"]];
+  const values = [["score", "the score"], ["highscore", "the best score"], ["time", "the time played"], ["level", "the level number"], ...P().variables.map(v => ["var:" + v.name, "variable " + v.name]), ...plMembers.map(m => ["pl:" + m.name, `${pl.name}.${m.name}${m.access !== "public" ? " (" + m.access + "!)" : ""}`]), ["text", "nothing (only the label)"]];
   const W = P().map.rows[0].length, H = P().map.rows.length, cols = Number(P().settings.hudColumns) || 6;
   const hm = P().hudMessage || {};
   const colorSel = (cls, v, i) => sel(cls, v, XNA_COLORS.map(c => [c, c]), i !== undefined ? `data-i="${i}"` : "");
